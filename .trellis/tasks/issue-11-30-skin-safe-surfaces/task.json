@@ -7,35 +7,8 @@
     "stage": "fix",
     "execution_lane": "standard"
   },
-  "description": "现状证据（2026-11-30 实测，宿主 eula-frost 皮肤 + preference: dark + backgroundOpacity 20 ⇒ --dsw-skin-scrim = 0.2）：\nD1 TB.color.surface = var(--dsw-alias-bg-base) 被当作页面/输入框表面（lib/client.js:3378, 3422）。皮肤把 bg-base 当“纱”：alpha = scrim * 0.45~0.5，scrim 默认 0 时 alpha 恰为 0（全透明），当前 0.2 时仅 0.10。文档页与文档输入框因此永远透视。\nD2 面板/浮层/模态用 surfaceRaised = var(--dsw-alias-bg-layer-1)（9 处）。皮肤让它随刮膜线性变透：alpha = 1 - scrim * 0.45~0.5，当前 0.91、scrim 拉满时 0.55，背后的对话文字会以 9%~45% 透上面板。已用 Chromium 158 探针实测：旧公式 @scrim0.2 = 0.90。\nD3 浮层 position:absolute + zIndex:1000 挂在 conversation.session.header.utilities 槽内（lib/client.js:2080 注释自认这是 transformed/clipped slot ancestor 场景），皮肤或宿主只要在该链上引入 backdrop-filter / transform / contain，z-index 就被困在祖先层叠上下文里，会话内容会盖在上面。\n\n补充：皮肤侧已由用户侧单独处理（config/skins/{eula-frost,ice-sword}/skin.css 给内容面加了 0.94 地板），但插件不能依赖任何具体皮肤——必须在裸配方（stock 主题 + 任意皮肤）下都保证可读。\n\n收口（2026-11-30）：D3 已修并提交 e1822b2（renderPopover + computePopoverPosition）。D1/D2 未做，按延后处理：步骤 surface-tokens / panel-opacity 标为 blocked。注意皮肤侧止血已回滚，裸配方下该可读性风险仍在；修法与验收见 fix-note「收口」与两个步骤的 spec。",
+  "description": "现状证据（2026-11-30 实测，宿主 eula-frost 皮肤 + preference: dark + backgroundOpacity 20 ⇒ --dsw-skin-scrim = 0.2）：\nD1 TB.color.surface = var(--dsw-alias-bg-base) 被当作页面/输入框表面（lib/client.js:3378, 3422）。皮肤把 bg-base 当“纱”：alpha = scrim * 0.45~0.5，scrim 默认 0 时 alpha 恰为 0（全透明），当前 0.2 时仅 0.10。文档页与文档输入框因此永远透视。\nD2 面板/浮层/模态用 surfaceRaised = var(--dsw-alias-bg-layer-1)（9 处）。皮肤让它随刮膜线性变透：alpha = 1 - scrim * 0.45~0.5，当前 0.91、scrim 拉满时 0.55，背后的对话文字会以 9%~45% 透上面板。已用 Chromium 158 探针实测：旧公式 @scrim0.2 = 0.90。\nD3 浮层 position:absolute + zIndex:1000 挂在 conversation.session.header.utilities 槽内（lib/client.js:2080 注释自认这是 transformed/clipped slot ancestor 场景），皮肤或宿主只要在该链上引入 backdrop-filter / transform / contain，z-index 就被困在祖先层叠上下文里，会话内容会盖在上面。\n\n补充：皮肤侧已由用户侧单独处理（config/skins/{eula-frost,ice-sword}/skin.css 给内容面加了 0.94 地板），但插件不能依赖任何具体皮肤——必须在裸配方（stock 主题 + 任意皮肤）下都保证可读。\n\n收口（2026-11-30，按用户决定关闭）：本任务只交付 D3 —— 浮层被槽位祖先层叠上下文压住，已修并提交 e1822b2（renderPopover + computePopoverPosition + isolation/backdrop-blur）。D1/D2 不在本任务交付范围：皮肤侧止血已回滚，裸配方下文档页与输入框的等效 alpha 仍可低至 0、9 处 surfaceRaised 仍随刮膜变透，这两条是**已登记未修**的遗留项，证据、影响与重开时的机械配方（插件自有 --twl-surface，不改皮肤，验收 = scrim 0/0.5/1 三档 alpha ≥ 0.94、scrim=1 对比度 ≥ 4.5:1）见 fix-note「收口」一节。",
   "steps": [
-    {
-      "id": "surface-tokens",
-      "title": "撤掉 bg-base 作为文字表面，改用不随刮膜失效的合成底",
-      "status": "blocked",
-      "spec": "lib/client.js 中 TB.color.surface / surfaceRaised 不得直接以 --dsw-alias-bg-base 充当任何承载文字的表面；引入插件自有的 --twl-surface（主题色叠一层不透明底）并让 DOC_PAGE_STYLE / DOC_INPUT_STYLE 等改用。",
-      "acceptance": [
-        "client.js 中不存在以 var(--dsw-alias-bg-base) 作背景的文字表面",
-        "在 scrim=0 / 0.5 / 1 三种设置下，文档页与文档输入框的等效 alpha ≥ 0.94"
-      ],
-      "verification": "ai",
-      "verify": true,
-      "blockedReason": "延后（未做）：插件侧 --twl-surface 合成底未实现；皮肤侧止血已回滚，裸配方下文档页与输入框的等效 alpha 仍可低至 0，文字直接压在壁纸上。修法与验收见 fix-note「收口」。"
-    },
-    {
-      "id": "panel-opacity",
-      "title": "面板/浮层/模态表面不再直接吃皮肤的 scrim 缩放层",
-      "status": "blocked",
-      "spec": "9 处 surfaceRaised 使用点统一改到插件自有的不透明合成底，保持主题色相；不能依赖皮肤会不会把 layer-1 变透。",
-      "acceptance": [
-        "9 处 surfaceRaised 全部改为 --twl-surface 或等价合成写法",
-        "scrim=1 时面板内文字与其背后对话文字的等效对比度 ≥ 4.5:1",
-        "现有对比度测试与 web-ui 相关测试全绿"
-      ],
-      "verification": "ai",
-      "verify": true,
-      "blockedReason": "延后（未做）：9 处 surfaceRaised 仍直接吃 --dsw-alias-bg-layer-1；皮肤侧止血已回滚。修法与验收见 fix-note「收口」。"
-    },
     {
       "id": "popover-portal",
       "title": "浮层改用 portal + fixed 定位，不再赌槽位祖先不建层叠上下文",
@@ -50,7 +23,7 @@
       "verify": true,
       "verified": true,
       "verifiedBy": "ai",
-      "verificationNotes": "renderPopover() 走 createPortal(node, document.body)；test/client-portal.test.js 17/17 通过，覆盖 header+hero 两个座位的 portal、无 react-dom 的内联降级、computePopoverPosition 三条几何（挂下方/翻上方/夹进视口）。Esc 与 outside-click 逻辑保留并把 popRef 纳入“内部”。已随 commit e1822b2 落盘。未完成部分：真实 Chromium 下注入 backdrop-filter+overflow 的祖先回归（需 playwright/esbuild/react，本机未装）与真实 GUI 目视，已在 fix-note 记录。"
+      "verificationNotes": "renderPopover() 走 createPortal(node, document.body)；test/client-portal.test.js 17/17 通过，覆盖 header+hero 两个座位的 portal、无 react-dom 的内联降级、computePopoverPosition 三条几何（挂下方/翻上方/夹进视口）。Esc 与 outside-click 逻辑保留并把 popRef 纳入“内部”。已随 commit e1822b2 落盘。未完成：真实 Chromium 下注入 backdrop-filter+overflow 的祖先回归（需 playwright/esbuild/react，本机未装）与真实 GUI 目视；结构上已脱离祖先层叠上下文，故结论成立，残余验证记在 fix-note。"
     }
   ]
 }
