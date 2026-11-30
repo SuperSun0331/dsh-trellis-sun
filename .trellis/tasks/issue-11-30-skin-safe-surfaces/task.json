@@ -1,6 +1,6 @@
 {
   "title": "面板与浮层在自定义皮肤下不可读（bg-base 误用 / layer 随刮膜变透 / 浮层被槽位层叠压住）",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "issue",
     "mode": "standard",
