@@ -237,12 +237,13 @@ test('a filter narrows keyboard navigation to the filtered rows', () => {
 
 // Hook harness for TaskChip: scripted state, real refs, collected effects.
 // fetch/window are stubbed so every effect runs to completion; any throw fails the test.
-function chipHarness({ open, board }) {
+function chipHarness({ open, board, boardUnmanaged = false, boardFailed = false }) {
   const effects = []
   const refs = []
   const state = [
     { loading: false, summary: { kind: 'task', title: 'T', stage: 'impl', phase: 'in_progress' }, failed: false },
-    open, board, false, board && board.tasks[1] ? board.tasks[1].slug : null, false, 'all', false, false,
+    open, board, boardFailed, boardUnmanaged,
+    board && board.tasks[1] ? board.tasks[1].slug : null, false, 'all', false, false,
   ]
   let i = 0
   const listeners = {}
@@ -270,6 +271,14 @@ function chipHarness({ open, board }) {
 }
 // Options objects come from the vm realm; normalise them so deepEqual compares values.
 const focusable = (name, log) => ({ name, focus: (opts) => log.push([name, opts === undefined ? undefined : JSON.parse(JSON.stringify(opts))]) })
+
+test('a project outside the allowlist reads as unmanaged, not as a load failure', () => {
+  const h = chipHarness({ open: true, board: null, boardUnmanaged: true })
+  const shown = texts(h.tree)
+  assert.ok(shown.includes(zh.boardNoMatchText), 'shows the honest unmanaged text')
+  assert.ok(!shown.includes(zh.boardFailedText), 'does not claim the board failed to load')
+  assert.ok(!shown.includes(zh.chipRetry), 'offers no retry: there is nothing to retry')
+})
 
 test('opening the popover focuses the task list once the board is in', () => {
   const log = []

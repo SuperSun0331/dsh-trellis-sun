@@ -6,7 +6,11 @@ node_modules/
 # Runtime-provisioned & transient artifacts (reproduced from the package on session start)
 .agents/
 .trellis/templates/
-.trellis/.runtime/sessions/session-*.json
+# Per-session runtime pointers are machine state, not repo content. The old
+# pattern covered only session-*.json, so an imported session (import-*.json)
+# stayed untracked and dirtied `git status` forever. dsh-session.json stays.
+.trellis/.runtime/sessions/*.json
+!.trellis/.runtime/sessions/dsh-session.json
 
 # Local build output (pnpm pack) — never committed
 dist/

@@ -175,6 +175,23 @@ test('host update keeps the active summary when modifying another task', { timeo
   assert.equal(await active(fs), NEW)
 })
 
+test('a summary resolved against another project root never answers this session', { timeout: 5000 }, async (t) => {
+  const fs = memoryFs()
+  const OTHER = 'F:/binding-other'
+  const { call, summary } = await mount(t, fs, { allowlist: [ROOT, OTHER] })
+  assert.equal((await call('dsh_trellis_sun_task_create', createArgs(OLD))).ok, true)
+  assert.equal((await summary()).title, OLD)
+
+  // A tool call carrying an explicit cwd resolves a DIFFERENT root and caches
+  // that root's summary under this session id. The session is rooted at ROOT,
+  // so serving the OTHER summary would make the chip describe a project the
+  // session does not belong to.
+  const other = await call('dsh_trellis_sun_task_create', { ...createArgs(NEW), cwd: OTHER })
+  assert.equal(other.ok, true)
+  assert.equal(other.project, OTHER)
+  assert.equal((await summary()).title, OLD)
+})
+
 test('host late old update cannot replace the newer binding or summary', { timeout: 5000 }, async (t) => {
   const fs = memoryFs()
   const { call, summary } = await mount(t, fs)

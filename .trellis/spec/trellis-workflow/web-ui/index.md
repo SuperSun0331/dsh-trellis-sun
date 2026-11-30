@@ -261,11 +261,20 @@
 
 ## 展开看板的宿主布局隔离（issue-10-22-claude-board-expand）
 
-32. **全窗口 modal 不能依赖 slot 祖先的定位上下文**：Claude 主题会给 header actions 设置
+32. **全窗口浮层不能依赖 slot 祖先的定位上下文**：Claude 主题会给 header actions 设置
     `transform: translateY(-50%)`，使内部 `position: fixed` 元素相对该容器而非 viewport 定位。
-    `z-index` 再大也不能脱离 containing block 或祖先裁切。仅 expanded modal 经
-    `renderExpandedModal` / `react-dom.createPortal` 挂到 `document.body`；popover 仍留在
-    TaskChip root 内做锚定和 outside-click 判断。禁止用手工移动 React DOM 节点代替 portal。
+    `z-index` 再大也不能脱离 containing block 或祖先裁切。禁止用手工移动 React DOM 节点代替 portal。
+    - **expanded modal**：经 `renderExpandedModal` / `react-dom.createPortal` 挂到 `document.body`。
+    - **popover（issue-11-30 更正）**：同样经 `renderPopover` 挂到 `document.body`。旧规矩
+      "popover 留在 TaskChip root 内"正是本条警告的那个坑 —— 一旦 slot 祖先建了层叠上下文，
+      `zIndex: 1400` 变成局部坐标，DOM 靠后的消息流会整块盖在浮层上（表现为两套文字在同一片
+      像素里打架）。portaled 之后：几何由 `computePopoverPosition(chipRect, viewport)` 从 chip
+      的视口矩形纯函数算出（下方不足 `POPOVER_MIN_ROOM` 时翻到 chip 上方），scroll/resize 时用
+      tick 重新测量；outside-click 必须同时把 `popRef` 算作"内部"，否则点选任一行都会把浮层关掉；
+      没有 portal 的 carrier 降级回锚点相对定位（不崩溃，也不保证修好该 carrier）。
+    - 浮层自带 `isolation: isolate` 与 `backdrop-filter: blur(20px)`：宿主 token
+      `--dsw-alias-bg-layer-1` 会随皮肤壁纸强度变半透明，模糊背景让"背后那一层"不可读，
+      而不是让两层文字叠加。与大看板 overlay 是同一套做法。
 33. **使用宿主 React 实例与能力守卫**：当前 Web shell 的 `staticModules` 已提供 `react-dom`
     平台 seed，无需插件 inject 或额外安装。最小 carrier 可能缺少它，同步 require 失败可捕获；
     portal 或 `document.body` 缺失时只保留旧的 inline 渲染（防崩溃降级，**不保证修复该 carrier
@@ -349,3 +358,15 @@
     （allowlist 外）。未纳管只给说明，不给编辑 / 保存入口；配置无效时不假装回退旧 Spec。
 
 43. **注入预算可配置（feat-11-03-configurable-inject-budget）**：预算不再写死，解析与夹紧只在 `lib/spec.js` 的 `resolveDocBudget`（KB→字节、优先级 `doc.json budgets > 插件设置 docFileBudgetKB/docTotalBudgetKB > 内置 8/32`、硬顶 128KB/512KB、非法值逐级回退）。「项目文档」视图的预算输入框写的就是 `doc.json` 的 `budgets`：留空=继承（保存时删键），非法=行内报错并禁用保存，草稿预算随 preview/save 一起提交；快照回显**夹紧后**的值，否则输入框会展示一个自己校验不过的数字。缓存键必须含预算（`root\0fileKB:totalKB`），保存后整根失效（`invalidateSpecIndex`）。
+
+44. **`no-match` 是状态，不是失败；会话摘要缓存必须带 root 戳**（issue-11-30 复盘）：
+    - `/api/board` 对 allowlist 外项目返回 `{kind:'no-match'}`，客户端**不得**把它当加载失败。
+      旧实现把「任何非 `board` 载荷」一律 `setBoardFailed(true)`，用户看到「看板加载失败」，
+      而实际上什么都没坏 —— 项目本来就不归 Trellis 管。未纳管只渲染说明，
+      并隐藏「重试」与「展开大看板」（否则展开一个永远停在骨架屏的 modal）。
+      这与第 42 条（文档编辑器的「未纳管只给说明」）是同一条原则。
+    - `summaries` 按 sessionId 存，但必须**同时记下解析它用的 root**：工具接受显式 `cwd`，
+      在 B 项目编辑任务会把 B 的摘要写进 A 项目会话的缓存；而 `agent/pre-step` 对未匹配的根
+      直接 `return`，**永远不会**修正这条记录 —— 芯片于是长期显示另一个项目的任务，
+      与看板（按 `header.cwd` 判定）互相矛盾。读侧必须 `cached.root === liveRoot` 才可命中，
+      否则重新解析。
