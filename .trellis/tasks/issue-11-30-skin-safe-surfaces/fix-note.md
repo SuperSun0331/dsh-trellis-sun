@@ -66,3 +66,25 @@ popover 的 `zIndex` 变成**该上下文内的局部坐标**；DOM 中靠后的
    本机未装；目前只证明了「结构上已脱离祖先层叠上下文」（portal 到 body）。
 3. `surface-tokens` / `panel-opacity` 两个步骤（D1/D2）**仍未做**：那是另一类症状（文档页与输入框在
    `scrim=0` 时等效 alpha 为 0，永远透视），须在插件内做 `--twl-surface` 合成底，不得再改皮肤。
+
+## 收口（2026-11-30，关闭本任务前补齐）
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| D3 浮层被槽位层叠上下文压住 | **已修并提交** | commit `e1822b2`；`renderPopover` + `computePopoverPosition`，client-portal 17/17，全量 363 跑 361 过 |
+| D1 `bg-base` 当文字表面 | **未做，按延后处理** | 步骤 `surface-tokens` → `blocked` |
+| D2 `layer-1` 随刮膜变透 | **未做，按延后处理** | 步骤 `panel-opacity` → `blocked` |
+
+关闭时的事实，别让后人误读：
+
+1. **皮肤侧止血已经回滚**（见本文开头「归因更正」），所以 D1/D2 目前**既没有插件侧修复、也没有皮肤侧兜底**。
+   裸配方（stock 主题 + 任意皮肤）下，文档页与文档输入框的等效 alpha 仍可能低到 0，文字直接压在壁纸上。
+   它的表现不是「两套文字打架」（那是 D3，已修），而是**可读性取决于壁纸本身**——这条风险随本任务关闭而转入遗留清单。
+2. D1/D2 的修法不需要重新设计，两个步骤的 `spec` 已经把它写死成机械替换：
+   新增插件自有 token `--twl-surface`（主题色叠一层不透明底），把 `TB.color.surface`（`DOC_PAGE_STYLE`、
+   `DOC_INPUT_STYLE`）与 9 处 `surfaceRaised` 使用点改过去；**仍然不许改皮肤**。
+   验收项现成可测：scrim 0/0.5/1 三档下 alpha ≥ 0.94、scrim=1 时面板内文字对背后对话文字对比度 ≥ 4.5:1。
+   重开时照 spec 做即可，不需要回到 D3 的层叠上下文排查。
+3. `popover-portal` 的两项残余验证（真实 Chromium 里给槽位祖先注入 `backdrop-filter` + `overflow: hidden`
+   的回归、真实 GUI 目视）同样未做，原因见上一节；它们不推翻 D3 的结论——portal 到 `document.body`
+   之后，浮层的绘制顺序已经不再由槽位祖先决定。
