@@ -1,6 +1,6 @@
 {
   "title": "Trellis 设置页 UI 对齐效果图（纵向 Tab + 卡片式表单）",
-  "status": "planning",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "standard",

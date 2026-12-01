@@ -1,6 +1,6 @@
 {
   "title": "支持可配置文档文件注入与 Spec 迁移初始化",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "standard",

@@ -1,6 +1,6 @@
 {
   "title": "重新还原任务看板 UI 至效果图（看板/列表/紧凑列表三形态）",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "standard",

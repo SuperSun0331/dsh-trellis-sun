@@ -1,6 +1,6 @@
 {
   "title": "验证 0.3.0 插件新能力（原生步骤/验证门禁/规划期只读/产物写入/步骤注入）",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "standard",

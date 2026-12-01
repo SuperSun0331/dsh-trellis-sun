@@ -1,6 +1,6 @@
 {
   "title": "文档审查两级化（issue #4）：小审 S1–S4 随任务、大审 D1–D7 随版本冻结",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "standard",
