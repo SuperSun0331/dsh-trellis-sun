@@ -1,0 +1,17 @@
+name: Mirror to Gitee
+
+on:
+  push:
+  delete:
+  workflow_dispatch:
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mirror to Gitee
+        run: |
+          git clone --bare "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/supersun3757/dsh-trellis-sun.git" mirror.git
+          cd mirror.git
+          git remote add gitee "https://oauth2:${{ secrets.GITEE_TOKEN }}@gitee.com/sun-yaoyang/dsh-trellis-sun.git"
+          git push gitee --mirror
