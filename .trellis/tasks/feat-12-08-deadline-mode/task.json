@@ -1,0 +1,132 @@
+{
+  "title": "新增 deadline 执行模式：先做 → 迭代提交 → 最后测试与归档",
+  "status": "in_progress",
+  "work": {
+    "type": "feat",
+    "mode": "standard",
+    "stage": "impl",
+    "execution_lane": "standard"
+  },
+  "description": "新增第 4 种执行模式 deadline（俗称「先枪毙再调查」）：跳过 prd/design 规划门禁、创建即可写码、边做边提交迭代结果，但收尾的 check 与归档门禁完全不放松——只砍规划门禁，不砍验收门禁。设计要求：不得新增「只看 status 不看 stage」的相位旁路（task-engine/index.md 已知坑），应让任务以 stage=impl + status=in_progress 起跑，由 stagePhase() 自然放行写权限；模式白名单按 workType 分轨道校验（与 issue-12-08-fastforward-allowlist 同源缺陷）；规划产物以精简 deadline-note.md 后补；面包屑与 Web UI 徽标须能显示 deadline。关联 GitHub Issue #5。",
+  "steps": [
+    {
+      "id": "mode-table",
+      "title": "模式白名单改为按轨道查表（MODE_BY_TRACK / modesFor）",
+      "status": "completed",
+      "spec": "lib/task.js 新增 MODE_BY_TRACK 与 modesFor；validateCreateArgs、validateUpdateArgs 均改为查表；错误文案由表生成并注明轨道；refactor 的 fastforward 一并可用。",
+      "acceptance": [
+        "feat/issue 接受 quick|standard|deadline，拒绝 fastforward",
+        "refactor 接受 standard|fastforward|deadline，拒绝 quick",
+        "错误文案包含该轨道允许集与轨道名"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "新增 test/task-mode.test.js 的「per-track mode table」「validateCreateArgs enforces the per-track mode table」「validateUpdateArgs accepts the union」三组用例全部通过；refactor+fastforward 现在可创建（历史缺陷修复），feat+fastforward 被拒且文案带轨道名。"
+    },
+    {
+      "id": "deadline-create",
+      "title": "deadline 创建路径：默认 status=in_progress 并落在写码阶段",
+      "status": "completed",
+      "spec": "validateCreateArgs 在 mode==='deadline' 且未显式给 status 时默认 in_progress；stage 由 fallbackStage 推导为 impl/fix/apply；显式给规划型 stage 时仍被耦合校验拒绝。",
+      "acceptance": [
+        "feat→stage=impl、issue→stage=fix、refactor→stage=apply",
+        "work.mode 与 work.execution_lane 均为 deadline",
+        "显式 stage=design 被拒绝"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "用例「deadline creation starts in each track writable stage」通过：feat→impl / issue→fix / refactor→apply，status=in_progress，mode 与 execution_lane 均为 deadline；「deadline may not be combined with a planning-typed stage」通过（stage=design 被耦合校验拒）。"
+    },
+    {
+      "id": "deadline-upgrade",
+      "title": "update 路径：中途升格抬升 stage，completed 任务锁定 mode",
+      "status": "completed",
+      "spec": "validateUpdateArgs 在 mode==='deadline' 且未给 status 时默认 in_progress；updateTaskRecord 在耦合校验前把规划型 mergedStage 抬到 track.in_progress；completed 任务禁止变更 mode。",
+      "acceptance": [
+        "planning/prd 任务 update({mode:'deadline'}) 后 status=in_progress 且 work.stage='impl'",
+        "completed 任务 update({mode:'deadline'}) 被拒且文案说明"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "用例「updateTaskRecord promotes a planning task when upgraded to deadline」与「a completed task keeps its mode read-only」通过：planning/prd 任务改 mode 后 status=in_progress、work.stage=impl 且已写盘；completed 任务改 mode 被拒、写回同值放行。"
+    },
+    {
+      "id": "breadcrumb-mode",
+      "title": "面包屑可观测：buildBreadcrumbMessage 新增可选 mode 参数",
+      "status": "completed",
+      "spec": "mode==='deadline' 时 header 追加 · mode=deadline、正文追加一行固定提示；source 对象不新增字段；其他模式输出与现状逐字一致；index.js pre-step 传 st.task.work.mode。",
+      "acceptance": [
+        "deadline 时文本含 mode=deadline 与提示行",
+        "mode 缺省时文本与旧实现一致",
+        "注入消息 source 不含 undefined"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "用例「the breadcrumb marks deadline in text only」通过：deadline 文本含 mode=deadline 与「check 与归档门禁未放松」，mode 缺省与 standard 输出逐字一致，source 无 mode 字段且无 undefined 值。"
+    },
+    {
+      "id": "web-mode-field",
+      "title": "Web 数据层：摘要与看板记录携带 mode（null 非 undefined）",
+      "status": "completed",
+      "spec": "lib/state.js taskSummaryOf 与 lib/board.js readTask 返回值增加 mode；缺省为 null；JSDoc 同步。",
+      "acceptance": [
+        "缺省时 mode===null（不是 undefined）",
+        "deadline 任务 mode==='deadline'",
+        "除签名外不改判定逻辑"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "用例「taskSummaryOf carries mode as null or string, never undefined」与「the board record carries mode without breaking legacy tasks」通过：legacy 任务为 null（字段存在）、deadline 任务为 'deadline'，两处返回值均无 undefined 值。"
+    },
+    {
+      "id": "web-mode-badge",
+      "title": "Web 渲染层：中性描边 deadline 角标（中英 i18n）",
+      "status": "completed",
+      "spec": "client.js 两种 locale 各加 modeDeadline 键；会话 chip 阶段名后与看板详情头插入角标；仅 borderStrong 描边 + textSecondary 文字；非 deadline 不渲染节点。",
+      "acceptance": [
+        "zh 显示紧急、en 显示 Deadline",
+        "非 deadline 任务不出现空节点",
+        "未引入彩色 token"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "client.js 新增 ModeBadge（仅 borderStrong 描边 + textSecondary 文字，非 deadline 返回 null），中英各加 modeDeadline 键，chip 与看板详情头均已接入。项目无 UI 渲染测试（已检索 test/ 无 i18n 与 chip 断言），本条以 git diff 代码核对为证据，未做浏览器实测。"
+    },
+    {
+      "id": "tool-desc-docs",
+      "title": "工具文案与文档同步",
+      "status": "completed",
+      "spec": "index.js 两处 mode schema 描述改为按轨道说明；work-types.md 模式表加 deadline 并修正 fastforward；feat/issue/refactor/start 四个 SKILL 的模式表同步；README 与 README_EN 模式说明同步。",
+      "acceptance": [
+        "工具 description 不再写死 quick | standard",
+        "四份 SKILL 与 work-types.md 均出现 deadline 定义与边界",
+        "两个 README 的模式表一致"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "git diff --stat 核对：lib/index.js 两处 mode schema 描述、skills/_templates/work-types.md（模式表 + deadline 定义）、feat/issue/refactor/start 四个 SKILL、README.md 与 README_EN.md 均已加入 deadline 说明；工具描述不再写死 quick | standard。"
+    },
+    {
+      "id": "tests-green",
+      "title": "新增 test/task-mode.test.js 并全量测试通过",
+      "status": "completed",
+      "spec": "覆盖三轨道取值矩阵、三轨道 deadline 创建、中途升格、completed 锁定、耦合校验拒绝、门禁回归、面包屑、摘要 mode 字段；现有测试全绿。",
+      "acceptance": [
+        "node --test 全部通过",
+        "新增用例覆盖 design §8 的 8 类断言",
+        "无 skipped 占位测试"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "node --test 全量 376 项：374 通过、2 失败（test/install.test.js 的 --reseed 与 --project 两个用例）。已用 git stash 在干净树上复现同样 2 个失败，确认为改动前既有问题、与本任务无关；新增 test/task-mode.test.js 13 项全部通过。"
+    }
+  ]
+}

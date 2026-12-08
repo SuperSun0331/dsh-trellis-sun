@@ -111,7 +111,17 @@ Trellis 核心三类工作流。
 
 ## Feature 阶段
 
-`mode/lane`：`quick` | `standard`（goal/长程用 parent+child task）
+`mode/lane` 按轨道校验（单一真源：`lib/task.js` 的 `MODE_BY_TRACK`）：
+
+| 轨道 | 允许模式 |
+|------|----------|
+| feat / issue | `quick` \| `standard` \| `deadline` |
+| refactor | `standard` \| `fastforward` \| `deadline` |
+
+`deadline`＝**只砍规划门禁，不砍验收门禁**（紧急任务，「先枪毙再调查」）：创建即以写码阶段起跑
+（feat `impl` / issue `fix` / refactor `apply`）并置 `status=in_progress`，`prd`/`design`/`report` 等规划产物
+事后补记；check、步骤验证、`verification: human` 卡点与归档门禁**零降级**。
+goal/长程用 parent+child task。
 
 | stage | 产物 | 人卡点 |
 |-------|------|--------|
@@ -147,6 +157,9 @@ Quick：`prd` 清晰且局部、无新跨系统契约时可精简 design；仍�
 | done | 全量验证 | 用户最终确认后 archive |
 
 `mode: fastforward`：范围极小、可回滚、行为等价；可压缩 scan/design，但仍需 apply-notes + check。
+
+`mode: deadline`：特别紧急时直接 `apply` + `status=in_progress` 起跑，`scan.md` / `refactor-design.md`
+事后补记；**行为等价底线与 check 不变**，且不得借 deadline 绕过 apply-notes。
 
 > 文档小审（按需）：结论以「文档审查（小审）」节追加进 `apply-notes.md`，不新建产物文件；维度与规则见「文档审查节奏（两级）」。
 

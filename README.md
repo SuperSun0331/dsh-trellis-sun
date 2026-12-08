@@ -127,6 +127,15 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 | **缺陷修复 (`issue`)** | `issue-MM-DD-name` | `report` → `analyze` → `fix` → `fix-note` | 适合排查和定位 bug、回归问题及异常情况 |
 | **代码重构 (`refactor`)** | `refactor-MM-DD-name` | `scan` → `design` → `apply` → `done` | 保持对外行为不变的前提下进行架构或代码优化 |
 
+**执行模式**（`work.mode`，按轨道校验；会话 chip 与看板对 deadline 任务显示「紧急」角标）：
+
+| 轨道 | 允许模式 |
+|---|---|
+| feat / issue | `quick` \| `standard` \| `deadline` |
+| refactor | `standard` \| `fastforward` \| `deadline` |
+
+`deadline` 面向特别紧急的任务——**只砍规划门禁，不砍验收门禁**（俗称「先枪毙再调查」）：创建即以写码阶段起跑（feat `impl` / issue `fix` / refactor `apply`）并置 `status=in_progress`，`prd`/`design`/`report` 等规划产物事后补记；check、步骤验证与归档门禁一律不放松。已完成的任务不允许再变更模式。
+
 > **spec 增量**：feat 轨道的 `design` 阶段同时产出 `design.md` 与 `spec-delta.md`，两者均 `approved` 才允许进入 `impl`；归档时先由 `dsh-trellis-sun-finish-work` 把增量逐条合并进常驻 spec，再做提交与归档。不涉及常驻 spec 的 quick 改动，写「无增量：<原因>」即可。
 
 ---

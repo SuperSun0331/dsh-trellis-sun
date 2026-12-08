@@ -44,6 +44,7 @@ description: "功能特性工作流：新功能开发或重大特性改造，按
 |------|------|
 | `--mode quick` / 小改 / 流程太重且确实局部 | `execution_lane=quick` |
 | `--mode standard` | `execution_lane=standard` |
+| `--mode deadline` / 特别紧急、先止血再复盘 | `execution_lane=deadline`（见下方「deadline 模式的边界」） |
 | `--stage design|impl|review|check` | 偏好阶段（仍以产物为准） |
 
 ## Lane 选择
@@ -61,6 +62,20 @@ epic/多交付物 → parent + child tasks（父任务管集成验收）。
 ```
 
 用户反馈"太重/是小改"时：重新评估；满足 quick 则降级并写回 design/prd；不满足则逐条说明原因。
+
+## deadline 模式的边界（紧急任务）
+
+`mode=deadline`＝「先枪毙再调查」：**只砍规划门禁，不砍验收门禁**。
+
+| 维度 | deadline | 说明 |
+|---|---|---|
+| 起跑阶段 | 直接 `impl` + `status=in_progress` | 由 `stagePhase('feat','impl')` 自然放行写权限，**不新增相位旁路** |
+| prd / design | **事后补写** | 记录「做了什么、为什么急、放弃了什么、遗留什么」；不新增产物文件名 |
+| 迭代提交 | 边做边提交 | 不必等设计批准 |
+| review / check | **照旧强制** | `dsh_trellis-sun-check`、步骤验证、`verification: human` 卡点零降级 |
+| 归档 | **照旧强制** | `steps` 未完成/未验证、工作区不干净，一律拒绝 completed / archive |
+
+红线：**不得以「任务紧急」为由跳过 check 或放宽步骤验证**。若中途发现需要真正的方案设计，把 mode 改回 `standard` 并补 design，而不是在 deadline 下硬推。
 
 ## 阶段机（仓库事实优先）
 

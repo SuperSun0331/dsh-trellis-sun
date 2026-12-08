@@ -28,7 +28,7 @@ description: "行为等价重构工作流：代码优化、模块拆分与清理
 
 | 信号 | 含义 |
 |---|---|
-| `--mode standard\|fastforward` | 执行模式选择（默认 standard） |
+| `--mode standard\|fastforward\|deadline` | 执行模式选择（默认 standard）；deadline 见 `_templates/work-types.md` |
 | `--stage scan\|design\|apply` | 偏好阶段（仍以产物事实为准） |
 | 流程太重 / 范围极小 | 评估是否符合 fastforward 准入条件 |
 

@@ -131,6 +131,15 @@ The plugin provides three standard tracks mapped to the task stage (`work.stage`
 | **Issue (`issue`)** | `issue-MM-DD-name` | `report` → `analyze` → `fix` → `fix-note` | For bug diagnosis, fixing anomalies, and regression testing |
 | **Refactor (`refactor`)** | `refactor-MM-DD-name` | `scan` → `design` → `apply` → `done` | For behavior-preserving optimizations and cleanups |
 
+**Execution modes** (`work.mode`, validated per track; the session chip and board show a "Deadline" badge):
+
+| Track | Allowed modes |
+|---|---|
+| feat / issue | `quick` \| `standard` \| `deadline` |
+| refactor | `standard` \| `fastforward` \| `deadline` |
+
+`deadline` is for genuinely urgent work — **it drops the planning gate only, never the acceptance gates** (a.k.a. "shoot first, investigate later"): the task starts already in its writable stage (feat `impl` / issue `fix` / refactor `apply`) with `status=in_progress`, and `prd` / `design` / `report` are written afterwards; check, step verification and archive gates stay mandatory. A completed task's mode is read-only.
+
 > **Spec delta**: the feat `design` stage produces both `design.md` and `spec-delta.md`, and both must be `approved` before `impl`; at archive time `dsh-trellis-sun-finish-work` merges the delta into the resident spec before committing and archiving. A quick change that touches no spec states `No delta: <reason>` instead.
 
 ---

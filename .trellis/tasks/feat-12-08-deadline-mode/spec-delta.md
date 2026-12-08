@@ -1,0 +1,81 @@
+# Spec Delta — deadline 执行模式
+
+> 目标文档：`.trellis/spec/trellis-workflow/task-engine/index.md`
+> 合并时机：归档时由 `dsh-trellis-sun-finish-work` 逐条机械合并；本文件不代表已合并。
+
+## 增量 1 · 执行模式属于「轨道 × 模式」二维表，不是全局集合
+
+**要写入的位置**：`## 任务执行引擎约定` 新增第 8 条。
+
+**增量正文**：
+
+> 8. **执行模式按轨道声明**：`task.json.work.mode`（同义字段 `execution_lane`）的允许取值由
+>    「轨道 → 模式集合」单一表给出（`lib/task.js` `MODE_BY_TRACK` / `modesFor`）：
+>    `feat`/`issue` = `quick | standard | deadline`；`refactor` = `standard | fastforward | deadline`。
+>    创建（`validateCreateArgs`）与更新（`validateUpdateArgs`）**必须查同一张表**，
+>    禁止在任一校验点写死全局白名单——历史缺陷：全局 `['quick','standard']` 使 `refactor` 文档声明的
+>    `fastforward` 永远无法通过工具设置（issue-12-08-fastforward-allowlist）。错误文案由该表生成并注明轨道。
+
+## 增量 2 · `deadline` 模式的定义与边界
+
+**要写入的位置**：`## 任务执行引擎约定` 新增第 9 条。
+
+**增量正文**：
+
+> 9. **`deadline` 模式＝只砍规划门禁，不砍验收门禁**：面向紧急任务（俗称「先枪毙再调查」），
+>    语义顺序为「先做 → 边做边提交迭代结果 → 最后测试与归档」。
+>    - **授权靠起跑阶段，不靠新增分支**：`mode='deadline'` 创建的任务直接落在写码阶段
+>      （feat `impl` / issue `fix` / refactor `apply`）并置 `status='in_progress'`，
+>      由既有 `stagePhase()` → `phaseForTask()` 推出 `in_progress` 相位，
+>      进而 `authorizationOf()` 返回 `authorized`、`trimToolsFor()` 返回 `null`。
+>      **严禁**在 `phaseForTask()` / `authorizationOf()` 内加 `mode` 分支——那会绕过阶段建模（已知坑）。
+>    - **规划产物事后补**：`prd.md` / `design.md` 由播种生成，实施中或收尾时补记；不新增产物文件名。
+>    - **验收零降级**：`checkStepsCompletion`、`verification:'human'` 卡点、归档前 Git 清洁检查照旧；
+>      不得以「任务紧急」为由跳过 check 或放宽步骤验证。
+>    - **禁止混合态**：不允许 `mode='deadline'` 搭配规划型 stage（会被 status↔stage 耦合校验拒绝）。
+>    - **已完成任务不得变更模式**：`status='completed'` 时 `mode` 只读，防止已完成任务被拉回写码态。
+>    - **中途升格**：允许把进行中的普通任务 `mode` 改为 `deadline`，此时规划型 `stage` 自动抬到
+>      该轨道的 `track.in_progress`，且必须在校验前生效（否则耦合校验误拒）。
+
+## 增量 3 · 面包屑可按 mode 追加提示，但不得据此改相位
+
+**要写入的位置**：`## 任务执行引擎约定` 第 4 条（规划期只读保护）末尾追加一句，或独立第 10 条。
+
+**增量正文**：
+
+> 10. **模式提示只进文本，不进判定**：`buildBreadcrumbMessage` 可接收可选的 `mode` 参数，
+>     在 `mode='deadline'` 时于 header 追加 `· mode=deadline` 并在正文追加一行固定提示
+>     （先做、收尾门禁未放松、规划产物事后补）。该参数**只影响注入文本**，
+>     不得参与相位、授权、工具面裁剪的任何判断；`source` 对象不得为此新增字段（lossless JSON 约定）。
+>     其他模式下输出必须与现状逐字一致，以免现有面包屑断言漂移。
+
+## 增量 4 · web-ui：模式是可选的展示字段，只用中性描边角标
+
+**要写入的位置**：`.trellis/spec/trellis-workflow/web-ui/index.md` 约定 12（看板聚合字段）之后。
+
+**增量正文**：
+
+> 13. **`work.mode` 的展示契约**：会话 chip 摘要（`lib/state.js` `taskSummaryOf`）与看板任务记录
+>     （`lib/board.js` `readTask`）**可以**携带 `mode`，但必须遵守两条既有约定：
+>     - 可选字段用 `null`、**禁止 `undefined`**（lossless-JSON，见本文件约定 2 与 12）；
+>     - 非默认模式才渲染，非 deadline 时**不渲染任何节点**（不留空胶囊），避免布局抖动。
+>     视觉上只允许**中性描边角标**（`TB.color.borderStrong` 描边 + `TB.color.textSecondary` 文字，
+>     `TB.R.xs` 圆角、`TB.T.xs` 字号），**禁止**为模式引入彩色——颜色语义已被
+>     `phaseDotColor` 占用（执行中 brand / 完成 successSoft），符合 v2「单强调色」原则。
+>     新增模式文案必须两种 locale 各加一个 i18n 键（zh `modeDeadline: '紧急'` / en `'Deadline'`），
+>     且键名随模式命名归一（`mode<CamelMode>`），便于后续模式扩展时机械补齐。
+
+## 不产生增量的部分（明确记录，避免下次重新论证）
+
+| 文档 | 结论 | 理由 |
+|---|---|---|
+| `lib/artifact.js` 白名单 | **无增量** | 后补记录复用 `prd.md` / `design.md`，不新增 `deadline-note.md`（PRD 决策 D2） |
+| `lib/state.js` / `lib/readonly.js` 判定函数 | **无增量** | deadline 不引入新相位、不引入新授权态；靠起跑阶段复用既有 `in_progress` / `authorized` |
+
+## 核对要点（合并前自检）
+
+- [ ] 增量 1 的表述与 `lib/task.js` 实际表一致；
+- [ ] 增量 2 的五条边界都能在测试里找到对应用例（尤其「已完成任务不得变更模式」与「门禁零降级」）；
+- [ ] 增量 3 明确「只进文本」——这是防止后人用 mode 抄近路的关键措辞；
+- [ ] 增量 4 的「null 非 undefined」与「中性描边、禁止彩色」两条措辞与 web-ui 现有约定 2/12 及 v2 视觉语言完全对齐；
+- [ ] 两个「无增量」结论在合并时保留，否则下次改动会被重新论证一遍。

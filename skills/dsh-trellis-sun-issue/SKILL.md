@@ -42,6 +42,7 @@ Bug 修复流程，载体为 Trellis task。
 |---|---|
 | `--stage report\|analyze\|fix` | 偏好阶段（仍以磁盘产物事实为准） |
 | 根因很明显 / 快速通道 | 在证据充分的情况下可跳过 analyze 阶段（仅限明显拼写错误或漏传参数） |
+| `--mode deadline` / 特别紧急、先止血再复盘 | `execution_lane=deadline`：直接 `fix` + `in_progress` 起跑，report/analysis 事后补；`fix-note` 与验证门禁照旧强制 |
 
 ## 阶段机与执行流
 
