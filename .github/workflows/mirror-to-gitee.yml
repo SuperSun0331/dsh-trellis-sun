@@ -11,7 +11,11 @@ jobs:
     steps:
       - name: Mirror to Gitee
         run: |
-          git clone --bare "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/supersun3757/dsh-trellis-sun.git" mirror.git
+          # ${{ github.repository }} instead of a hardcoded owner/repo: a GitHub
+          # account or repository rename would otherwise leave a dead clone URL
+          # behind (it did — the owner was renamed from supersun3757 to
+          # SuperSun0331 and the literal name here had to be chased down).
+          git clone --bare "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" mirror.git
           cd mirror.git
           git remote add gitee "https://oauth2:${{ secrets.GITEE_TOKEN }}@gitee.com/sun-yaoyang/dsh-trellis-sun.git"
           git push gitee --mirror
