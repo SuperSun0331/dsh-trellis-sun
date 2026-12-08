@@ -1,0 +1,11 @@
+{
+  "title": "修正 install 测试的假指标：用真实证据替代「.agents 不存在」",
+  "status": "completed",
+  "work": {
+    "type": "issue",
+    "mode": "standard",
+    "stage": "fix-note",
+    "execution_lane": "standard"
+  },
+  "description": "GitHub Issue #6：test/install.test.js:227 与 :235 用「<repo>/.agents 不存在」当作「安装器未写入 cwd」的替代指标，而 .agents/ 是本仓库合法且被 gitignore 的开发产物，导致本地开发仓必然红、CI 干净 checkout 绿。需换掉假指标（前后对比 / 临时 cwd / 断言具体产物），不得引入 skip，并做「把 --reseed 改成写入 cwd 则测试变红」的变异核对。"
+}
