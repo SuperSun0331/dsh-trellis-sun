@@ -1,10 +1,10 @@
 {
   "title": "修复 execution mode 白名单：refactor 的 fastforward 无法设置",
-  "status": "planning",
+  "status": "completed",
   "work": {
     "type": "issue",
     "mode": "quick",
-    "stage": "report",
+    "stage": "fix-note",
     "execution_lane": "quick"
   },
   "description": "lib/task.js:447 与 :764 把模式白名单硬编码为全局 ['quick','standard']，导致 refactor 文档与模板里写的 mode: fastforward 无法通过 dsh_trellis_sun_task_create / task_update 设置，直接报「mode 必须是 quick | standard」。应改为按 workType 分轨道校验（feat/issue: quick|standard；refactor: standard|fastforward），并补回归测试。关联 GitHub Issue #5（新增 deadline 模式时一并收敛模式白名单）。"
