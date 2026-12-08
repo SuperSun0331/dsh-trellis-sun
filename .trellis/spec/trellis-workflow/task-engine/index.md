@@ -107,6 +107,41 @@
    - **失败一律 fail-open**：目录缺失/不可读/已 abort/恶意树都返回"无规范"（不注入、不抛错），
      绝不因为索引坏掉而中断一轮对话。
 
+8. **执行模式按轨道声明**：`task.json.work.mode`（同义字段 `execution_lane`）的允许取值由
+   「轨道 → 模式集合」单一表给出（`lib/task.js` `MODE_BY_TRACK` / `modesFor` / `modeError`）：
+   `feat`/`issue` = `quick | standard | deadline`；`refactor` = `standard | fastforward | deadline`。
+   **按轨道判定落在能读到 task.json 的那一层**：创建路径 `validateCreateArgs` 直接查表；
+   更新路径的 `validateUpdateArgs` 是**纯形态校验**（读不到 task.json），只校验
+   `mode ∈ ALL_MODES`（并集），真正的按轨道复核在 `updateTaskRecord` 读盘之后。
+   禁止在任一校验点写死全局白名单——历史缺陷：全局 `['quick','standard']` 使 `refactor` 文档声明的
+   `fastforward` 永远无法通过工具设置（issue-12-08-fastforward-allowlist）。错误文案由该表生成并注明轨道。
+
+9. **`deadline` 模式＝只砍规划门禁，不砍验收门禁**：面向紧急任务（俗称「先枪毙再调查」），
+   语义顺序为「先做 → 边做边提交迭代结果 → 最后测试与归档」。
+   - **授权靠起跑阶段，不靠新增分支**：`mode='deadline'` 创建的任务直接落在写码阶段
+     （feat `impl` / issue `fix` / refactor `apply`）并置 `status='in_progress'`，
+     由既有 `stagePhase()` → `phaseForTask()` 推出 `in_progress` 相位，
+     进而 `authorizationOf()` 返回 `authorized`、`trimToolsFor()` 返回 `null`。
+     **严禁**在 `phaseForTask()` / `authorizationOf()` 内加 `mode` 分支——那会绕过阶段建模（已知坑）。
+   - **规划产物事后补**：`prd.md` / `design.md` 由播种生成，实施中或收尾时补记；不新增产物文件名。
+   - **验收零降级**：`checkStepsCompletion`、`verification:'human'` 卡点、归档前 Git 清洁检查照旧；
+     不得以「任务紧急」为由跳过 check 或放宽步骤验证。
+   - **禁止混合态**：不允许 `mode='deadline'` 搭配规划型 stage（会被 status↔stage 耦合校验拒绝），
+     也**不允许**搭配显式 `status='planning'`（创建与更新两路都拒绝，且 `{status:'planning'}` 单更新
+     同样拒绝）——否则会产出「面包屑喊着先做、`write`/`edit` 却被 `PLANNING_TRIM` 剔除」的反态任务。
+   - **已完成任务不得变更模式**：`status='completed'` 时 `mode` 只读，防止已完成任务被拉回写码态。
+     **同值重申不算变更**：`args.mode === 当前 work.mode` 必须放行；但放行时**不得**触发 deadline 的
+     `status='in_progress'` 默认与 stage 抬升，否则一个本来就已完成且已是 deadline 的任务会被静默
+     复活成 `in_progress`，或其展示用 stage 被改写成 `impl`。
+   - **中途升格**：允许把进行中的普通任务 `mode` 改为 `deadline`，此时规划型 `stage` 自动抬到
+     该轨道的 `track.in_progress`，且必须在校验前生效（否则耦合校验误拒）；`status='completed'` 的任务除外。
+
+10. **模式提示只进文本，不进判定**：`buildBreadcrumbMessage` 可接收可选的 `mode` 参数，
+    在 `mode='deadline'` 时于 header 追加 `· mode=deadline` 并在正文追加一行固定提示
+    （先做、收尾门禁未放松、规划产物事后补）。该参数**只影响注入文本**，
+    不得参与相位、授权、工具面裁剪的任何判断；`source` 对象不得为此新增字段（lossless JSON 约定）。
+    其他模式下输出必须与现状逐字一致，以免现有面包屑断言漂移。
+
 ## 已知坑（防复发）
 
 - **"不再注入 workflow.md" 不等于"不再读它"**：插件仍读项目级 `[workflow-state:*]` 覆盖块

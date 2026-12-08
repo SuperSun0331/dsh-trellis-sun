@@ -39,7 +39,7 @@ Trellis 现有三种执行模式（`work.mode` / `work.execution_lane`）：`qui
 - [ ] 分轨道白名单：feat/issue 接受 `quick | standard | deadline`；refactor 接受 `standard | fastforward | deadline`；越轨道取值返回错误，错误文案指明该轨道允许的模式。
 - [ ] 门禁回归：deadline 任务在 `steps` 未全部 `completed` 或验证未通过时，`status=completed` 与归档仍被拒绝（`[trellis/steps_incomplete]` / `[trellis/steps_unverified]`）。
 - [ ] 面包屑在 `mode='deadline'` 时 header 含 `mode=deadline` 且正文含「check 与归档门禁未放松」提示行；`mode` 缺省时输出与改动前**逐字一致**。
-- [ ] Web 可见性（可机械判定，不做浏览器实测）：`grep -c "ModeBadge" lib/client.js` ≥ 4（1 处定义 + 会话 chip / 看板详情头 / 看板行等渲染处），且 `grep -c "modeDeadline" lib/client.js` = 4（zh/en 各 1 个键定义 + 各 1 处取用）；非 deadline 任务不渲染该节点。
+- [ ] Web 可见性（可机械判定，不做浏览器实测）：`git grep -c "ModeBadge" -- lib/client.js` = 4（1 处定义 + 会话 chip / 看板详情头 / 看板行渲染），且 `git grep -c "modeDeadline" -- lib/client.js` = 4（zh/en 各 1 个键定义 + 各 1 处取用）；非 deadline 任务不渲染该节点。
 - [ ] 单元测试覆盖：三轨道创建、模式切换、混合态拒绝、相位推导、工具面裁剪、门禁拒绝、completed 锁与 R1/R3 回归。
 
 ## 约束与风险

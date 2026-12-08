@@ -1,6 +1,8 @@
 # Spec Delta — deadline 执行模式
 
-> 目标文档：`.trellis/spec/trellis-workflow/task-engine/index.md`
+status: approved   # 2026-12-08 design 阶段与 design.md 同批由用户批准（「批准，进实施」）；此行为归档前补记
+
+> 目标文档：`.trellis/spec/trellis-workflow/task-engine/index.md`、`.trellis/spec/trellis-workflow/web-ui/index.md`
 > 合并时机：归档时由 `dsh-trellis-sun-finish-work` 逐条机械合并；本文件不代表已合并。
 
 ## 增量 1 · 执行模式属于「轨道 × 模式」二维表，不是全局集合
@@ -71,8 +73,8 @@
 >     `phaseDotColor` 占用（执行中 brand / 完成 successSoft），符合 v2「单强调色」原则。
 >     新增模式文案必须两种 locale 各加一个 i18n 键（zh `modeDeadline: '紧急'` / en `'Deadline'`），
 >     且键名随模式命名归一（`mode<CamelMode>`），便于后续模式扩展时机械补齐。
->     > 「**可以**携带」是常驻 spec 的许可式措辞（不强制每个模式都上 UI）；本次 deadline 由于产品决策
->     > 明确要求人侧可见，渲染层必须落地——两者不冲突：规范的约束是「若展示，则遵守 null 与中性描边」。
+>     说明：「**可以**携带」是常驻 spec 的许可式措辞（不强制每个模式都上 UI）；本次 deadline 由于产品决策
+>     明确要求人侧可见，渲染层必须落地——两者不冲突：规范的约束是「若展示，则遵守 null 与中性描边」。
 
 ## 不产生增量的部分（明确记录，避免下次重新论证）
 
@@ -83,8 +85,21 @@
 
 ## 核对要点（合并前自检）
 
-- [ ] 增量 1 的表述与 `lib/task.js` 实际表一致；
-- [ ] 增量 2 的五条边界都能在测试里找到对应用例（尤其「已完成任务不得变更模式」与「门禁零降级」）；
-- [ ] 增量 3 明确「只进文本」——这是防止后人用 mode 抄近路的关键措辞；
-- [ ] 增量 4 的「null 非 undefined」与「中性描边、禁止彩色」两条措辞与 web-ui 现有约定 2/12 及 v2 视觉语言完全对齐；
-- [ ] 两个「无增量」结论在合并时保留，否则下次改动会被重新论证一遍。
+- [x] 增量 1 的表述与 `lib/task.js` 实际表一致；
+- [x] 增量 2 的边界都能在测试里找到对应用例（尤其「已完成任务不得变更模式」与「门禁零降级」）；
+- [x] 增量 3 明确「只进文本」——这是防止后人用 mode 抄近路的关键措辞；
+- [x] 增量 4 的「null 非 undefined」与「中性描边、禁止彩色」两条措辞与 web-ui 现有约定 2/12 及 v2 视觉语言完全对齐；
+- [x] 两个「无增量」结论在合并时保留，否则下次改动会被重新论证一遍。
+
+## 合并记录（2026-12-08）
+
+| 增量 | 目标 | 结果 | 说明 |
+|---|---|---|---|
+| 1（执行模式按轨道声明） | `.trellis/spec/trellis-workflow/task-engine/index.md` | **applied** | 作为「任务执行引擎约定」第 8 条插入（约定 7 之后、`## 已知坑（防复发）` 之前） |
+| 2（deadline 定义与边界） | 同上 | **applied** | 作为第 9 条插入；「禁止混合态」与「同值重申不算变更」两条边界按 review R2/R8/R1/R3 的实际实现写入 |
+| 3（模式提示只进文本） | 同上 | **applied** | 作为第 10 条插入 |
+| 4（mode 的展示契约） | `.trellis/spec/trellis-workflow/web-ui/index.md` | **applied（编号调整）** | 提案写的「约定 13」该编号已被占用；实际追加为**第 45 条**并新开一节 `## 执行模式的展示（feat-12-08-deadline-mode 沉淀）`。正文措辞未改动，仅编号与所在节按文件现状落位 |
+
+**未改动目标的原则**：合并只做插入与编号落位，未顺手改写任何既有条目；两个「无增量」结论（`lib/artifact.js` 白名单、`lib/state.js` / `lib/readonly.js` 判定函数）保持原样记录在本文件，未写入目标文档。
+
+**lesson 与 delta 的关系**：`dsh-trellis-sun-update-spec` 的复盘结论是「本次教训已全部被增量 2 的边界条目覆盖（混合态、同值重申、completed 只读），无需另建 spec 文件或另加章节」——因此没有额外的 lesson 写入，也未与增量冲突。

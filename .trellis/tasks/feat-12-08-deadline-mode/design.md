@@ -46,7 +46,7 @@ export function modesFor(workType) {
 return `mode 必须是 ${modesFor(workType).join(' | ')}（轨道 ${workType}；当前：${mode}）`
 ```
 
-**为什么不是全局白名单**：`fastforward` 本就走不通（`lib/task.js:447` 只认 quick/standard），说明「全局集合」这个模型本身就是错的——每加一种模式都得污染其余轨道。查表后 `refactor` 的 `fastforward` 同时修复。
+**为什么不是全局白名单**：`fastforward` 本就走不通（改动前 `validateCreateArgs` 与 `validateUpdateArgs` 各自硬编码只认 quick/standard），说明「全局集合」这个模型本身就是错的——每加一种模式都得污染其余轨道。查表后 `refactor` 的 `fastforward` 同时修复。
 
 ## 3. 相位与授权：为什么零改动
 

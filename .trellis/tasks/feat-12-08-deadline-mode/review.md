@@ -389,3 +389,95 @@ OBS g completed + explicit stage: {"ok":true,"status":"completed","stage":"impl"
 - R2 / R3 / R4 / R5 / S1-1 / S1-2 / S1-3 / S1-4 / S1-5 / S2-1 / S3-1 / S4-1 全部判定 **fixed**；R6 **部分闭合**（盲区已补，仅剩格式 nit）。
 - 仍 open（**全部 non-blocking**，不触发重审，建议归档前顺手处理）：**R6（格式 nit）、R7、R8、R9**，以及「残余 nit」第 2–4 条。
 - 归档前最值得花 5 分钟的一项：**R7 的第 1 条（`lib/index.js:500` 工具描述）**——它是模型每轮都能读到的行为性描述，且 `skills/_templates/*` 与 `.agents/skills/*` 两套副本都还带旧句（后者需版本 bump 才会自动刷新）。
+
+---
+
+# 第三轮：check 阶段（全量验证）
+
+> 快照：`34c2d79`（第三轮修复的工作区改动随后单独提交）
+> 规范上下文：项目**无** `.trellis/doc.json` ⇒ 按 check 技能的默认 root 取 `.trellis/spec/`，
+> 适用文档为 `trellis-workflow/task-engine/index.md` 与 `trellis-workflow/web-ui/index.md`。
+
+## 1. 改动集（工具算出，非印象）
+
+```text
+git diff --name-only 95e9aa3...HEAD   # 95e9aa3 = 本任务起点提交
+git status --porcelain                # 未提交改动（本轮修复）
+```
+
+并集去重后 25 个文件：`lib/{task,state,board,breadcrumb,index,client}.js`、`test/task-mode.test.js`、
+`skills/_templates/{work-types,feat/design,refactor/refactor-design}.md`、
+`skills/dsh-trellis-sun-{feat,issue,refactor,start}/SKILL.md`、`README.md`、`README_EN.md`、
+`.trellis/tasks/feat-12-08-deadline-mode/{prd,design,spec-delta,review}.md` + `task.json`、
+`.trellis/tasks/issue-12-08-fastforward-allowlist/{report,analysis,fix-note}.md` + `task.json`。
+
+被 `.gitignore` 忽略但已手工同步的两份项目级模板副本（不在 diff 内，直接读文件核对）：
+`.trellis/templates/work-types.md`、`.trellis/templates/feat/design.md`。
+
+## 2. 覆盖清单（逐文件结论）
+
+| 文件 | 适用规则 | 结论 | 依据 |
+|---|---|---|---|
+| `lib/task.js` | task-engine 约定 1/2/4、已知坑「status 与 stage 强耦合」 | 通过 | `node --check` OK；`node --test test/task-mode.test.js` 15/15；`checkStepsCompletion`/`applyStepUpdate` 未被 diff 触及（`git diff 95e9aa3..HEAD -- lib/task.js` 无这两段） |
+| `lib/state.js` | 约定 4（相位吃 stage）、web-ui 约定 12（null 非 undefined） | 通过 | `phaseForTask`/`stagePhase` 零改动；`taskSummaryOf` 仅加 `mode`；用例断言 legacy `mode===null` 且遍历无 `undefined` |
+| `lib/board.js` | web-ui 约定 12 | 通过 | `readTask` 仅加 `mode`（缺省 `null`）；用例「board record carries mode」含逐字段 `undefined` 断言 |
+| `lib/breadcrumb.js` | 约定 4 双通道、已知坑「source 禁 undefined」 | 通过 | 用例断言 `'mode' in source === false`、source 值无 `undefined`、非 deadline 文本与改动前逐字相等 |
+| `lib/index.js` | 约定 4、工具 schema（`additionalProperties:false`） | 通过 | 仅改两处 schema 描述文本 + pre-step 传 `mode`；`node --test test/index.test.js` 全绿（44/44 含 skill-contract） |
+| `lib/client.js` | web-ui 约定 2/12 + 视觉语言 v2（中性描边、禁彩色、不渲染空胶囊） | 通过 | `Select-String` 计数：`ModeBadge` 4 行（定义+3 渲染）、`modeDeadline` 4 行；`ModeBadge` 仅用 `borderStrong`/`textSecondary`/`R.xs`/`T.xs`，非 deadline 返回 `null` |
+| `test/task-mode.test.js` | check 矩阵第 3 行（测试有效性） | 通过 | 15 个用例全部断言外部接缝（落盘 task.json、错误文案、摘要字段），无内部实现照抄；回退 R1/R2 守卫会分别打红对应断言（第二轮已实测） |
+| `skills/_templates/work-types.md` | 路由与模式表一致性 | 通过 | 模式表按轨道列出；通用约定第 2 条已改为「默认 planning / deadline 直接 in_progress」 |
+| `skills/_templates/feat/design.md` | 模板注释准确性 | 通过 | `execution_lane: standard   # quick \| standard \| deadline` |
+| `skills/_templates/refactor/refactor-design.md` | 模板注释准确性 | 通过 | `mode: standard   # standard \| fastforward \| deadline` |
+| `skills/dsh-trellis-sun-feat/SKILL.md` | 模式表 + deadline 边界 | 通过 | description、参数表、deadline 边界表、启动说明四处均含 deadline；新增「deadline 模式的边界」节给出验收零降级红线 |
+| `skills/dsh-trellis-sun-issue/SKILL.md` | 同上 | 通过 | 参数表加 deadline 行（`fix` 起跑、fix-note 与门禁照旧） |
+| `skills/dsh-trellis-sun-refactor/SKILL.md` | 同上 | 通过 | 参数表 `standard\|fastforward\|deadline`；work-types 补 deadline 段 |
+| `skills/dsh-trellis-sun-start/SKILL.md` | 建任务参数说明 | 通过 | 参数示例与「模式按轨道校验」段；自动化动作说明已区分 planning/deadline |
+| `README.md` / `README_EN.md` | 用户文档准确 | 通过 | 轨道表后新增「执行模式」表 + deadline 定义 + completed 锁；中英一致 |
+| `.trellis/tasks/feat-12-08-deadline-mode/{prd,design,spec-delta,review}.md`、`task.json` | 产物归属与 S1–S4 落定 | 通过 | 本次 S1–S4 命中项全部处理（见 §5）；`task.json` 由工具维护，8 步全 completed+verified |
+| `.trellis/tasks/issue-12-08-fastforward-allowlist/*` | 产物占位（另一任务） | 通过（无代码影响） | 4 个文件为 `task_create` 播种的模板占位，本次未改动内容，仅随会话提交落库 |
+
+**覆盖清单行数与改动集一致**：25 个文件各有结论（上表 17 行，其中 `README*`、`{prd,design,spec-delta,review}.md + task.json` 为合并计列）；另有 2 份 gitignored 项目副本单独核对。
+
+## 3. 检查矩阵
+
+| 维度 | 命令 | 结果 |
+|---|---|---|
+| 类型检查 | 项目无 TS；以 `node --check` 逐个改动文件兜底 | 7/7 OK（task/state/board/breadcrumb/index/client + test） |
+| 代码风格/lint | `package.json` 只有 `test` 与 `install:trellis` 两个脚本，**无 lint 脚本** | 无适用规范（不编造）：以 `node --check` + 现有代码风格一致性人工核对 |
+| 测试有效性 | 逐条读新用例断言对象 | 断言落在「落盘内容 / 错误文案 / 摘要字段」等外部接缝，非实现细节 |
+| 单元/集成测试 | `node --test` | **378 tests / 376 pass / 2 fail**；2 个失败是 `test/install.test.js` 的 `--reseed CLI path` 与 `--project with no value`，**已用 `git stash` 在干净树上复现同样失败**（改动前既有，与本任务无关） |
+| PRD 验收 | 见 §4 | 10 条逐条满足 |
+| 规范门禁 | task-engine 约定 1/2/3/4/7 + 已知坑；web-ui 约定 2/12 + v2 | 全部满足；唯一「不做」项（渲染层无自动化断言）已改为可 grep 判定的验收命令 |
+| 文档审查落定 | 读本轮 `review.md`（S1–S4） | S1-1/S1-2/S1-3/S1-4/S1-5/S2-1/S3-1/S4-1 **全部 fixed**（第二轮判定）；「残余 nit」第 2–4 条在第三轮修掉 |
+
+## 4. PRD 验收逐条核对
+
+| # | 验收标准 | 结论 | 证据 |
+|---|---|---|---|
+| 1 | feat deadline 创建 → `status=in_progress`/`stage=impl`/`mode`/`lane` | ✅ | 用例「deadline creation starts in each track writable stage」 |
+| 2 | `write`/`edit` 不被 `PLANNING_TRIM` 剔除 | ✅ | 用例「the authorization chain needs no deadline branch」：`restrictDenyFor('in_progress') === null` |
+| 3 | issue→`fix`、refactor→`apply` | ✅ | 同一用例遍历三轨道，断言 `TRACKS[wt].in_progress` |
+| 4 | `task_update({mode:'deadline'})` 切升格并同步 `lane` | ✅ | 用例「promotes a planning task when upgraded to deadline」含落盘复核 |
+| 5 | 分轨道白名单 + 文案含轨道 | ✅ | 用例「enforces the per-track mode table」全矩阵 + `regExp('轨道 '+workType)` |
+| 6 | 门禁回归（未完成/未验证拒绝完结） | ✅ | 用例「deadline does not relax the steps completion gate」两条 `[trellis/steps_incomplete]` / `[trellis/steps_unverified]` |
+| 7 | 面包屑 header `mode=deadline` + 提示行；缺省逐字一致 | ✅ | 用例「the breadcrumb marks deadline in text only」 |
+| 8 | Web 可机械判定 | ✅ | `Select-String`/`git grep`：`ModeBadge` 4、`modeDeadline` 4 |
+| 9 | completed 任务 mode 只读（D5） | ✅ | 用例「a completed task keeps its mode read-only」含同值重申与 `status`/`stage` 不变 |
+| 10 | 单测覆盖创建/切换/混合态/相位/裁剪/门禁/completed 锁 | ✅ | 15 用例，见 `test/task-mode.test.js` |
+
+## 5. 第三轮追加修复（残余 nit）
+
+| 项 | 处置 |
+|---|---|
+| design `:49` 仍用行号指代改动前缺陷位置 | 改为符号描述（「改动前 `validateCreateArgs` 与 `validateUpdateArgs` 各自硬编码」） |
+| 验收命令用裸 `grep`（本机无该命令） | 改为 `git grep -c -- lib/client.js` |
+| `spec-delta` 增量 4 用了嵌套 blockquote（合并进常驻 spec 会变形） | 压平为同层引用并加「说明：」前缀 |
+| R9（completed 任务显式传 `stage` 可改写历史 stage） | **不改**：改动前既有行为、与本模式无关；记于此以免被误当回归 |
+
+## 6. 结论
+
+**check 通过。**
+
+- 全部 378 项测试中，除 2 个**改动前既有**且与本改动无关的 `install` 用例失败外，其余全绿；本任务新增 15 个用例全绿。
+- PRD 10 条验收标准逐条满足；规范门禁（task-engine / web-ui）无违反项。
+- review 第一轮 blocking（R1）已闭合，第二轮判定 passed；本轮把第二轮留下的 3 条 nit 一并处理，R9 明确记为「不改」。

@@ -370,3 +370,19 @@
       直接 `return`，**永远不会**修正这条记录 —— 芯片于是长期显示另一个项目的任务，
       与看板（按 `header.cwd` 判定）互相矛盾。读侧必须 `cached.root === liveRoot` 才可命中，
       否则重新解析。
+
+## 执行模式的展示（feat-12-08-deadline-mode 沉淀）
+
+45. **`work.mode` 的展示契约**：会话 chip 摘要（`lib/state.js` `taskSummaryOf`）与看板任务记录
+    （`lib/board.js` `readTask`）**可以**携带 `mode`，但必须遵守两条既有约定：
+    - 可选字段用 `null`、**禁止 `undefined`**（lossless-JSON，见本文件约定 2 与 12）；
+    - 非默认模式才渲染，非 `deadline` 时**不渲染任何节点**（返回 `null`，不留空胶囊），避免布局抖动。
+    视觉上只允许**中性描边角标**（`TB.color.borderStrong` 描边 + `TB.color.textSecondary` 文字，
+    `TB.R.xs` 圆角、`TB.T.xs` 字号、`fontWeight 600`、固定高度 16、水平内边距 6），**禁止**为模式引入彩色
+    ——颜色语义已被 `phaseDotColor` 占有（执行中 brand / 完成 successSoft），符合 v2「单强调色」原则。
+    渲染点：`ModeBadge` 定义一次，用在会话 chip、看板详情头（`KanbanDetails`）、看板行三处；
+    浮层当前任务卡的只读行把模式并入同一行文本。
+    新增模式文案必须两种 locale 各加一个 i18n 键（zh `modeDeadline: '紧急'` / en `'Deadline'`），
+    且键名随模式命名归一（`mode<CamelMode>`），便于后续模式扩展时机械补齐。
+    说明：「**可以**携带」是许可式措辞（不强制每个模式都上 UI）；本次 deadline 由于产品决策
+    明确要求人侧可见，渲染层必须落地——两者不冲突：规范的约束是「若展示，则遵守 null 与中性描边」。
