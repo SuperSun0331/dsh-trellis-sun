@@ -312,7 +312,8 @@ test('the breadcrumb marks deadline in text only', () => {
   }
 })
 
-test('taskSummaryOf carries mode as null or string, never undefined', () => {  const phase = 'in_progress'
+test('taskSummaryOf carries mode as null or string, never undefined', () => {
+  const phase = 'in_progress'
   const legacy = taskSummaryOf({ title: 'Legacy', status: 'in_progress', work: { type: 'feat', stage: 'impl' } }, { matched: true, phase })
   assert.equal(legacy.mode, null)
   assert.equal('mode' in legacy, true, 'the field must be present, as null')
@@ -362,6 +363,36 @@ test('the board record carries mode without breaking legacy tasks', async () => 
     for (const [key, value] of Object.entries(legacyRecord)) {
       assert.notEqual(value, undefined, `${key} must never be undefined`)
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a deadline task cannot be parked in planning by a status-only update (R8)', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'trellis-deadline-statusonly-'))
+  try {
+    const slug = 'feat-12-08-statusonly'
+    writeTask(root, slug, {
+      title: 'Urgent but running',
+      status: 'in_progress',
+      work: { type: 'feat', mode: 'deadline', stage: 'impl', execution_lane: 'deadline' },
+    })
+    // No mode in the args: the guard must read the PERSISTED mode.
+    const res = await updateTaskRecord(mockFs(), root, { slug, status: 'planning' }, {})
+    assert.equal(res.ok, false)
+    assert.match(res.error, /mode=deadline 的任务不能置为 status=planning/)
+    const unchanged = readTaskJson(root, slug)
+    assert.equal(unchanged.status, 'in_progress')
+    assert.equal(unchanged.work.mode, 'deadline')
+
+    // A standard task is unaffected by that guard.
+    const stdSlug = 'feat-12-08-statusonly-std'
+    writeTask(root, stdSlug, {
+      title: 'Normal',
+      status: 'in_progress',
+      work: { type: 'feat', mode: 'standard', stage: 'impl' },
+    })
+    assert.equal((await updateTaskRecord(mockFs(), root, { slug: stdSlug, status: 'planning' }, {})).ok, true)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

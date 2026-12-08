@@ -24,7 +24,7 @@ Bug 修复流程，载体为 Trellis task。
 
 1. **恢复上下文**：用 `dsh_trellis_sun_state` 或读取 `.trellis/.runtime/sessions/*.json` 的 `current_task`；也可加载 `dsh-trellis-sun-continue`。
 2. **无 task 且用户同意**：加载 `dsh-trellis-sun-start` $\to$ 用内置工具 **`dsh_trellis_sun_task_create`** 创建任务：
-   - 参数：`workType=issue`，自动写入 `.trellis/tasks/<slug>/task.json`（status=planning）、播种 `report.md` 等模板，并同步写入 `.trellis/.runtime/sessions/` 的 `current_task`，面板状态与 Web 徽标立即生效；
+   - 参数：`workType=issue`，自动写入 `.trellis/tasks/<slug>/task.json`（默认 `status=planning`；`mode=deadline` 时为 `in_progress` + `stage=fix`）、播种 `report.md` 等模板，并同步写入 `.trellis/.runtime/sessions/` 的 `current_task`，面板状态与 Web 徽标立即生效；
    - slug 格式严格为 `issue-<mm-dd>-<短名>`，由工具自动推导校验。
 3. **状态与阶段更新**：使用内置工具 **`dsh_trellis_sun_task_update`**（如 `status="in_progress", stage="fix"`；自动校验轨道并刷新状态）：
    ```json

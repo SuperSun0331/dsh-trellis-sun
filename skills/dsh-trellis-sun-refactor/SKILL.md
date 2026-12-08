@@ -12,7 +12,7 @@ description: "行为等价重构工作流：代码优化、模块拆分与清理
 
 1. **恢复上下文**：用 `dsh_trellis_sun_state` 或读取 `.trellis/.runtime/sessions/*.json` 的 `current_task`；也可加载 `dsh-trellis-sun-continue`。
 2. **无 task 且用户同意**：加载 `dsh-trellis-sun-start` $\to$ 用内置工具 **`dsh_trellis_sun_task_create`** 创建任务：
-   - 参数：`workType=refactor`，自动写入 `.trellis/tasks/<slug>/task.json`（status=planning）、播种 `scan.md` 等模板，并同步写入 `.trellis/.runtime/sessions/` 的 `current_task`，面包屑与 Web 徽标立即生效；
+   - 参数：`workType=refactor`，自动写入 `.trellis/tasks/<slug>/task.json`（默认 `status=planning`；`mode=deadline` 时为 `in_progress` + `stage=apply`）、播种 `scan.md` 等模板，并同步写入 `.trellis/.runtime/sessions/` 的 `current_task`，面包屑与 Web 徽标立即生效；
    - slug 格式严格为 `refactor-<mm-dd>-<短名>`，由工具自动推导校验。
 3. **状态与阶段更新**：使用内置工具 **`dsh_trellis_sun_task_update`**（如 `status="in_progress", stage="apply"`）：
    ```json

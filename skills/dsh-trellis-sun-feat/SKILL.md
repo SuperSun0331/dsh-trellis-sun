@@ -21,7 +21,7 @@ description: "功能特性工作流：新功能开发或重大特性改造，按
 
 1. 若无 active task：加载 `dsh-trellis-sun-start`，**先征得用户同意**再建任务。建任务用内置工具
    **`dsh_trellis_sun_task_create`**（`workType=feat`，自动写 `.trellis/tasks/<slug>/task.json`
-   （status=planning）、播种 `prd.md` 等产物模板、并**同步写 `.trellis/.runtime/sessions/`
+   （默认 `status=planning`；`mode=deadline` 时为 `in_progress` + `stage=impl`）、播种 `prd.md` 等产物模板、并**同步写 `.trellis/.runtime/sessions/`
    的 `current_task`**，面包屑/阶段/Web 徽标立即生效；不要手动写 session 文件）。
    slug 必须为 `<work-type>-<mm-dd>-<短名>`，如 `feat-01-15-xxx`；工具会自动校验/推导。
 2. 若有 active task：用 `dsh_trellis_sun_state` 或读 `.trellis/.runtime/sessions/*.json` 的

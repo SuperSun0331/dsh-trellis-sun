@@ -226,3 +226,166 @@
 - **S4-1** —— 删掉 `design.md:200`「不改 Web UI（§7）」。
 
 可下轮处理（non-blocking）：R3（完成态抬 stage）、R6（测试行格式）、S1-1、S1-3、S1-4、S3-1。
+
+---
+
+# 第二轮（增量复查，快照 `3214da7`）
+
+> 复查时间：2026-12-08　范围：只扫 `git diff b5a96d3..3214da7` 的新增变化，不重扫第一轮已通过项。
+> 第一轮内容保留在上方不删。
+
+## 增量范围
+
+- 快照 SHA：`3214da750434a90bb080a4d3358fe6bc2c335470`；上一轮基线 `b5a96d3`。
+- `git diff --stat b5a96d3..3214da7`：12 个文件，+382/−81
+  - 代码：`lib/task.js`、`lib/client.js`
+  - 测试：`test/task-mode.test.js`
+  - 文档：`skills/_templates/{work-types,feat/design,refactor/refactor-design}.md`、`skills/dsh-trellis-sun-{feat,start}/SKILL.md`
+  - 任务产物：`.trellis/tasks/feat-12-08-deadline-mode/{prd,design,spec-delta,review}.md`
+- 工作区：`git status --porcelain` 为空。
+- 测试：`node --test` → 377 tests / pass 375 / fail 2（`not ok 226 the --reseed CLI path…`、`not ok 227 --project with no value…`，既有 install 用例，不计）；`node --test test/task-mode.test.js` → **14/14 通过**（较上轮 +1 用例，R1 回归并入既有用例）。
+
+## 逐条判定（第一轮发现）
+
+| 编号 | 判定 | 依据（文件:行号 + 引用 + 复现） |
+|---|---|---|
+| **R1** | **fixed** | `lib/task.js:981` `if (args.mode === 'deadline' && args.status === undefined && taskJson.status !== 'completed') {`；复验见下「复验 2」：completed+已 deadline+`stage=prd` 的任务 `task_update({mode:'deadline'})` → `status=completed`、`stage=prd`、磁盘字节不变；带 title 的变体 → `{"ok":true,"status":"completed","stage":"design","title":"Retitled"}`。回归用例 `test/task-mode.test.js:188-206`。 |
+| **R2** | **fixed** | 创建路 `lib/task.js:501-509`、更新路 `lib/task.js:967-975` 两处同文案守卫；复验见下「复验 3」：两路均 `{"ok":false,"error":"mode=deadline 不能与 status=planning 组合：…"}`，更新路 `diskUnchanged:true`（带 title 亦然）。用例 `test/task-mode.test.js:212-246`。 |
+| **R3** | **fixed** | `lib/task.js:1014` 抬升条件加 `mergedStatus !== 'completed' &&`；组合 B 复验：planning/prd + `{mode:'deadline',status:'completed'}` → `{"ok":true,"status":"completed","stage":"prd","mode":"deadline"}`（stage 不再被改写）。组合 A（`status:'planning'`）已被 R2 守卫在抬升之前拒绝。 |
+| **R4** | **fixed** | `lib/client.js:2476`（`KanbanDetails` 详情头）与 `:2764`（看板行）各加 `react.createElement(ModeBadge, { mode: task.mode, t })`；`git grep -c "ModeBadge" 3214da7 -- lib/client.js` → `4`（定义 `:1196` + 详情头/看板行/chip），`git grep -c "modeDeadline"` → `4`（zh/en 键 + `ModeBadge` 取用 + 浮层卡取用）。 |
+| **R5** | **fixed**（列举的 4 处全部闭合） | `skills/_templates/work-types.md:105`（已 `quick/standard/deadline`）、`skills/dsh-trellis-sun-feat/SKILL.md:3`（description 已含 deadline）、`skills/_templates/feat/design.md:4`（`# quick \| standard \| deadline`）、`skills/dsh-trellis-sun-start/SKILL.md:35`（已改「默认 `status=planning`；`mode=deadline` 时直接为 `in_progress`…」）。另附带修了 `skills/_templates/refactor/refactor-design.md:4`。**同类残留另立 R7**。 |
+| **R6** | **部分闭合** | 盲区已补（`:188-206` 覆盖 deadline 同值重写、`:212-246` 覆盖混合态，均断言真实不变量，见下「增量测试有效性」）；格式 nit 仍开：`test/task-mode.test.js:315` `test('taskSummaryOf …', () => {  const phase = 'in_progress'`。 |
+| **S1-1** | **fixed** | `design.md:46` 现为 `` return `mode 必须是 ${modesFor(workType).join(' | ')}（轨道 ${workType}；当前：${mode}）` `` —— 与 `lib/task.js:73` 逐字一致。 |
+| **S1-2** | **fixed** | `design.md:96-97` 明确「`validateUpdateArgs` 只做纯形态校验（读不到 task.json）」；`:99-102` 只查并集；`:104-123` 把按轨道校验/completed 锁/混合态拒绝/status 默认/stage 抬升/耦合校验按实现顺序逐条落到 `updateTaskRecord`，文案 `已完成任务的 mode 只读：请先把 status 改回 in_progress，再变更执行模式` 与 `lib/task.js:961` 一致；`design.md:99/104` 已去掉 `:754`/`:836` 行号。 |
+| **S1-3** | **fixed** | `design.md §7` 全改为符号定位（`TaskChip` 的 `summary.stage` 分支 / `KanbanDetails` / 看板行），并把「看板详情头」纠正为 `KanbanDetails`（`:148-149`），浮层当前任务卡另列第 4 处（`:150`）。残留 nit 见「残余 nit」第 2 条。 |
+| **S1-4** | **fixed** | `prd.md:56` 改为符号引用 + 「（基线 `:905`）」；核对 `git show 95e9aa3:lib/task.js` 第 905 行确为耦合校验，标注正确。 |
+| **S1-5** | **fixed** | `spec-delta.md:13-18` 改为「按轨道判定落在能读到 task.json 的那一层：创建路径 `validateCreateArgs` 直接查表；更新路径的 `validateUpdateArgs` 是纯形态校验…真正的按轨道复核在 `updateTaskRecord` 读盘之后」——与 `lib/task.js:484/815/939` 一致。 |
+| **S2-1** | **fixed** | `design.md:74-82` 的「？」已删，改为明确的「显式给 planning 与 deadline 互斥 → 直接拒绝」；`design.md:217` Non-goals 同步承认该拒绝。三份产物 `grep -n "TBD|待补|待定|稍后|\？"` 仅剩 `design.md:240`「删掉自相矛盾的「？」」这句自我描述。 |
+| **S3-1** | **fixed** | `prd.md:42` 改为可机械判定：`grep -c "ModeBadge" lib/client.js` ≥ 4、`grep -c "modeDeadline" lib/client.js` = 4。实测 `git grep -c` → `4` / `4`（见 R4 依据）。nit 见「残余 nit」第 3 条。 |
+| **S4-1** | **fixed** | `design.md:218` 改为「不改 Web UI **布局结构**（新增节点仅限既有槽位内的一枚中性角标，见 §7）」，与 §7/Q1 不再矛盾。 |
+| **S4-2** | 非命中项，已按建议补充说明 | `spec-delta.md:74-75` 新增「『**可以**携带』是常驻 spec 的许可式措辞…本次 deadline 由于产品决策明确要求人侧可见，渲染层必须落地——两者不冲突」。另一处格式 nit 见「残余 nit」第 4 条。 |
+
+## 复验 2：R1 精确场景（自定义脚本实测，非只读代码）
+
+脚本落在 `%TEMP%\dsh-review-deadline\r2.mjs`（未入库），核心片段：
+
+```js
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+const base = 'file:///C:/Code/projects/dsh-trellis-sun/lib/'
+const { updateTaskRecord } = await import(base + 'task.js')
+const fs = {
+  async resolve(p) { return { targetKey: path.resolve(p), displayPath: p } },
+  async stat(t) { try { const s = statSync(t.targetKey); return s.isFile() ? { type: 'file' } : { type: 'dir' } } catch { return undefined } },
+  async readText(t) { return readFileSync(t.targetKey, 'utf8') },
+  async writeText(t, c) { mkdirSync(path.dirname(t.targetKey), { recursive: true }); writeFileSync(t.targetKey, c) },
+}
+const root = mkdtempSync(path.join(tmpdir(), 'review2-'))
+const mk = (slug, body) => { const d = path.join(root, '.trellis', 'tasks', slug); mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'task.json'), JSON.stringify(body, null, 2)) }
+const rd = (slug) => JSON.parse(readFileSync(path.join(root, '.trellis', 'tasks', slug, 'task.json'), 'utf8'))
+const raw = (slug) => readFileSync(path.join(root, '.trellis', 'tasks', slug, 'task.json'), 'utf8')
+
+// completed + work.mode 本来就是 deadline + 规划型 stage
+mk('feat-12-08-r1', { title: 'Done urgent', status: 'completed', work: { type: 'feat', mode: 'deadline', stage: 'prd', execution_lane: 'deadline' } })
+const before = raw('feat-12-08-r1')
+const r1 = await updateTaskRecord(fs, root, { slug: 'feat-12-08-r1', mode: 'deadline' }, {})
+const a = rd('feat-12-08-r1')
+console.log(JSON.stringify({ ok: r1.ok, status: a.status, stage: a.work.stage, mode: a.work.mode, bodyUnchanged: before === raw('feat-12-08-r1') }))
+```
+
+实测输出：
+
+```
+R1a completed+deadline+prd, update{mode:deadline}: {"ok":true,"status":"completed","stage":"prd","mode":"deadline","phase":"completed","diskChanged":false}
+   body: {"title":"Done urgent","status":"completed","work":{"type":"feat","mode":"deadline","stage":"prd","execution_lane":"deadline"}}
+R1b completed+deadline+design, update{mode:deadline,title}: {"ok":true,"status":"completed","stage":"design","title":"Retitled"}
+```
+
+结论：**status 与 work.stage 都不变**（`diskChanged:false` 表示本次是内容等价的空操作；带 title 的变体只改了 title），R1 真实闭合，不是「只在某一分支加了判断」。
+
+## 复验 3：R2 两条路径
+
+```
+R2 create:              {"ok":false,"error":"mode=deadline 不能与 status=planning 组合：deadline 任务必须处于写码阶段（需要补规划请先用 standard 模式）"}
+R2 create+stage=design: {"ok":false,"error":"mode=deadline 不能与 status=planning 组合：dea"}
+R2 update:              {"ok":false,"error":"mode=deadline 不能与 status=planning 组合：deadline 任务必须处于写码阶段（需要补规划请先用 standard 模式）","diskUnchanged":true,"status":"planning","mode":"standard"}
+R2 update(+title):      {"ok":false,"error":"mode=deadline 不能与 status=planning 组合：…","diskUnchanged":true,"title":"Mixed"}
+```
+
+结论：创建/更新两路都拒绝；`diskUnchanged:true`（调用前后 `readFileSync` 原文逐字节相同）证明拒绝发生在落盘之前，**磁盘内容未变**，且不会「先改了 title 再报错」。
+
+## 复验 4：反向检查——新守卫是否误伤合法路径
+
+```
+REV a completed+title only:            {"ok":true,"title":"New title","status":"completed"}
+REV b completed+description only:      {"ok":true,"description":"why it was urgent","status":"completed"}
+REV c completed+step meta only:        {"ok":true,"status":"completed","steps":["s1:completed","s2:completed"]}
+REV d in_progress deadline -> standard:{"ok":true,"status":"in_progress","stage":"impl","mode":"standard","lane":"standard"}
+REV e completed deadline -> standard:  {"ok":false,"error":"已完成任务的 mode 只读：请先把 status 改回 in_progress，再变更执行模式","status":"completed"}
+```
+
+- (a) completed 任务只改 `title` → 正常；(b) 只改 `description` → 正常；(c) 只改进度步骤的元信息（`step`）→ 正常，`status` 保持 `completed`；(d) 进行中的 deadline 任务切回 `standard` → 正常（`status`/`stage` 不动，`execution_lane` 同步）；(e) completed 任务改 mode → 按设计被锁拒绝（**预期行为**，不是误伤）。
+- 未发现新守卫误伤合法路径。
+
+## 增量测试有效性（是否断言真实不变量）
+
+- `test/task-mode.test.js:188-206`：构造 completed + `mode:'deadline'` + `stage:'prd'` 的任务，断言 `status==='completed'`、`work.stage==='prd'`、`title` 已更新。若回退 R1 守卫，`status` 会变 `in_progress`、`stage` 会被抬到 `impl`，用例必红 ⇒ **钉住真实不变量**，不是复制实现。
+- `test/task-mode.test.js:212-246`：创建路与更新路各断言错误文案 `/不能与 status=planning 组合/`，并回读磁盘断言 `status==='planning'`、`work.mode==='standard'` 未被改动 ⇒ 钉住「拒绝且不落盘」，非刻舟求剑。
+- 仍缺（非阻断）：无「deadline → standard 降级」与「completed 只改 title/step」的用例（本轮我用脚本验过，建议补成回归用例）。
+
+## 第二轮新发现
+
+### R7（non-blocking）「（status=planning）」与旧模式表仍有 5 处源码级文档 + 2 套 gitignored 项目副本未同步
+
+第一轮 R5 只列了 4 处，同类残留还有（`git grep -n "status=planning"` 与逐文件核对）：
+
+| 位置 | 引用原文 | 说明 |
+|---|---|---|
+| `lib/index.js:500` | `Create a Trellis task …: writes `.trellis/tasks/<slug>/task.json` (status=planning), …` | **模型每轮都读到的工具描述**。同一工具的 `status` 参数描述已改（`:514`「planning (default; forced to in_progress when mode=deadline)」），顶层描述仍是旧口径 |
+| `skills/_templates/work-types.md:16` | `   （status=planning）、播种产物模板，并**同步写 …` | 与本轮同文件已修的 105/118-119 行同文件不同步 |
+| `skills/dsh-trellis-sun-feat/SKILL.md:24` | `   （status=planning）、播种 `prd.md` 等产物模板…` | 同文件 `:3` 已修，创建说明未修 |
+| `skills/dsh-trellis-sun-issue/SKILL.md:27` | `自动写入 `.trellis/tasks/<slug>/task.json`（status=planning）…` | 同上 |
+| `skills/dsh-trellis-sun-refactor/SKILL.md:15` | `自动写入 `.trellis/tasks/<slug>/task.json`（status=planning）…` | 同上 |
+
+项目级副本（`.gitignore` 忽略，不在 diff 里，已按要求直接读文件核对）：
+
+- `.trellis/templates/work-types.md:16`：与 `skills/_templates/work-types.md` **字节完全相同**（`Get-FileHash` 两者均为 `0B037DC9…9B65`），即同样带旧句；`.trellis/templates/feat/design.md:4` 已同步为 `# quick | standard | deadline`（`577C3F71…D0A`，与 bundled 一致）。
+- `.agents/skills/`（**真正被 skill loader 读取的项目副本**）仍是旧版：`dsh-trellis-sun-feat/SKILL.md:3` 仍是「按 quick/standard 推进」、`:24` 仍「（status=planning）」；`dsh-trellis-sun-start/SKILL.md:33` 仍是旧句；`_templates/feat/design.md:4` 仍是 `# quick | standard`。
+  - 原因：`lib/skills.js:154-157` 的复制是**版本门控**——`package.json` 的 `version` 为 `1.2.0`，项目 `.agents/skills/.trellis-version` 也是 `1.2.0`，同版本时 `ensureProjectSkills` 只做存在性检查、不覆盖。故本轮修订不会自动刷到项目副本，需版本 bump 或 `force` 重跑。
+- 影响：源码（作为包的权威副本）与真实运行副本短暂不一致；`lib/index.js:500` 是行为性描述（模型可见）。
+- 建议：归档前把这 5 处一行改掉（尤其是 `lib/index.js:500`），并在本任务的 check 里记一条「`.agents/skills/` 需随版本 bump 刷新」。**不阻塞**：仓库权威副本已正确，运行副本会在下次版本升级时自愈。
+
+### R8（non-blocking，改动前既有机制）不带 mode 的 `{status:'planning'}` 仍可让 deadline 任务落到 `status=planning`
+
+```
+OBS f deadline + {status:planning} only: {"ok":true,"status":"planning","stage":"impl","mode":"deadline","phase":"in_progress"}
+```
+
+- 依据：`lib/task.js:969` 的混合态守卫形如 `if (args.mode === 'deadline' && args.status === 'planning')`，只在**同一次调用**里同时给出 mode 时生效；`lib/task.js:1014` 的耦合校验仍只防「in_progress + 规划型 stage」单向。
+- 判定：**不推翻 R2 的闭合**——`spec-delta.md:37-40` 说的是「不允许 `mode='deadline'` **搭配**显式 `status='planning'`（创建与更新两路都拒绝）」，该句对「搭配」成立；但「deadline 任务永不处于 `status=planning`」这一更强的不变量并未成立。
+- 影响可控：`phase` 由 stage 派生 ⇒ 授权/工具面不受影响（实测 `phase=in_progress`，仍可写）；且**任何模式**都可用同样调用造出 `planning` + 可写 stage（改动前即如此），本 diff 未引入。若想让 spec 措辞与实现完全对齐，可把守卫改为「合并后 mode 为 deadline 时拒绝 `args.status === 'planning'`」。
+
+### R9（non-blocking nit，改动前既有）completed 任务显式传 `stage` 仍可改写历史 stage
+
+```
+OBS g completed + explicit stage: {"ok":true,"status":"completed","stage":"impl"}
+```
+
+- 依据：`lib/task.js:1020-1022` 无条件写 `args.stage`；R3 的 `mergedStatus !== 'completed'` 只挡住**自动抬升**。`design.md:125-126` 把「completed 任务的 stage 是展示用历史」写成理由，但显式传参仍能改写它（改动前即如此，任何模式同）。非阻断，仅提示文档口径别说过头。
+
+## 残余 nit（均不构成 blocking，也不属任务产物 S1–S4 内容性命中）
+
+1. `test/task-mode.test.js:315` 两条语句挤一行（R6 遗留格式）。
+2. `design.md:49` 仍以 `（`lib/task.js:447` 只认 quick/standard）` 指代改动前的缺陷位置；`:447` 现在是 `artifactTemplateNames` 内部。属历史叙述、非定位锚点，改成符号更稳。
+3. S3-1 的验收命令用了裸 `grep`，本机 PowerShell 无 `grep`（`Get-Command grep` 为空）；`git grep -c` / `Select-String` 均可复现 4/4。建议把命令写成 `git grep -c`。
+4. `spec-delta.md:74-75` 的说明用了嵌套引用（`>     > …`），机械合并进常驻 spec 时会变成一个嵌套 blockquote；建议改为括号注或提到引用块外。
+
+## 第二轮结论
+
+**passed**
+
+- 第一轮唯一的 blocking 项 **R1 已真实闭合**（脚本实测 status/stage 均不变，非仅代码表面加判断）。
+- R2 / R3 / R4 / R5 / S1-1 / S1-2 / S1-3 / S1-4 / S1-5 / S2-1 / S3-1 / S4-1 全部判定 **fixed**；R6 **部分闭合**（盲区已补，仅剩格式 nit）。
+- 仍 open（**全部 non-blocking**，不触发重审，建议归档前顺手处理）：**R6（格式 nit）、R7、R8、R9**，以及「残余 nit」第 2–4 条。
+- 归档前最值得花 5 分钟的一项：**R7 的第 1 条（`lib/index.js:500` 工具描述）**——它是模型每轮都能读到的行为性描述，且 `skills/_templates/*` 与 `.agents/skills/*` 两套副本都还带旧句（后者需版本 bump 才会自动刷新）。
