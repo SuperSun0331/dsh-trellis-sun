@@ -11,7 +11,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -202,14 +202,25 @@ test('nodeFsFileSystem reports a missing path as a null stat instead of throwing
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
+/**
+ * Spawn the installer with a throwaway profile *and* a throwaway cwd.
+ *
+ * The empty cwd is the detector for "wrote into the current directory": it
+ * starts with no entries, so anything that lands there is the run's doing.
+ * Asserting on `REPO_ROOT/.agents` instead measured the checkout rather than
+ * the run — `.agents/` is a gitignored dev artifact of `install:trellis`, so
+ * the assertion failed on every machine that had provisioned this project and
+ * passed on CI's clean clone. Same behavior, two verdicts.
+ */
 function runInstaller(args) {
   const home = mkdtempSync(path.join(tmpdir(), 'trellis-home-'))
+  const cwd = mkdtempSync(path.join(tmpdir(), 'trellis-cwd-'))
   const res = spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'install.mjs'), ...args], {
-    cwd: REPO_ROOT,
+    cwd,
     stdio: 'ignore',
     env: { ...process.env, DSH_HOME: home, TRELLIS_SKIP_AUTO: '' },
   })
-  return res
+  return { res, cwd }
 }
 
 /** Sandboxes can refuse to spawn children at all; skip rather than fail. */
@@ -219,25 +230,25 @@ function skipIfNoSpawn(res) {
 
 test('the --reseed CLI path runs without any profile', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'trellis-cli-reseed-'))
-  const res = runInstaller(['--reseed', '--project', root])
+  const { res, cwd } = runInstaller(['--reseed', '--project', root])
   if (skipIfNoSpawn(res)) return
 
   assert.equal(res.status, 0, 'reseed must not need or reject a profile')
   assert.equal(readFileSync(path.join(root, '.agents', 'skills', VERSION_FILE_NAME), 'utf8').trim(), PACKAGE_VERSION)
-  assert.equal(existsSync(path.join(REPO_ROOT, '.agents')), false, 'cwd must be untouched')
+  assert.deepEqual(readdirSync(cwd), [], 'cwd must be untouched')
 })
 
 test('--project with no value fails instead of writing into cwd', () => {
-  const res = runInstaller(['--reseed', '--project'])
+  const { res, cwd } = runInstaller(['--reseed', '--project'])
   if (skipIfNoSpawn(res)) return
 
   assert.notEqual(res.status, 0)
-  assert.equal(existsSync(path.join(REPO_ROOT, '.agents')), false, 'a missing value must not default to cwd')
+  assert.deepEqual(readdirSync(cwd), [], 'a missing value must not default to cwd')
 })
 
 test('--reseed refuses to run next to another mode flag', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'trellis-cli-conflict-'))
-  const res = runInstaller(['--reseed', '--uninstall', '--project', root])
+  const { res } = runInstaller(['--reseed', '--uninstall', '--project', root])
   if (skipIfNoSpawn(res)) return
 
   assert.notEqual(res.status, 0, 'two modes in one invocation must be rejected')
