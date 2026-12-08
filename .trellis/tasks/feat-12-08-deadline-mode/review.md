@@ -1,54 +1,228 @@
-# Feature Code Review
+# Review
 
-status: missing   # missing | passed | blocking
-snapshot: (git rev-parse HEAD，评审基于该快照)
-base: (任务起点提交)
-round: 1   # 增量复查轮次；只扫上一轮快照之后的新增变化
+> 评审者：独立代码审查（reviewer）　评审轮次：1　日期：2026-12-08
+> 评审快照：`b5a96d3`（`git status --porcelain` 为空，工作区与快照一致）；基线 `95e9aa3`。
 
 ## Diff 范围
 
-- 快照：`<sha>`
-- base：`<sha>`
-- 改动文件（`git diff --name-only <base>...<snapshot>` 与 `git status --porcelain` 的并集）：
-  -
+- 快照 SHA：`b5a96d3532b1ecc4ec439c37505435f8bf043091`
+- base：`95e9aa3`（`git diff 95e9aa3..b5a96d3`，23 个文件，+1160/−18）
+- 改动文件清单（`git diff --name-only 95e9aa3..b5a96d3`）：
+  - 代码：`lib/task.js`、`lib/state.js`、`lib/breadcrumb.js`、`lib/board.js`、`lib/client.js`、`lib/index.js`
+  - 文档：`skills/_templates/work-types.md`、`skills/dsh-trellis-sun-{feat,issue,refactor,start}/SKILL.md`、`README.md`、`README_EN.md`
+  - 测试：`test/task-mode.test.js`（新增，13 用例）
+  - 任务产物：`.trellis/tasks/feat-12-08-deadline-mode/{prd,design,spec-delta,review}.md`、`task.json`；companion `.trellis/tasks/issue-12-08-fastforward-allowlist/{report,analysis,fix-note}.md`、`task.json`
 
-## 覆盖清单（改动集里每个文件都要有结论）
+### 改动文件覆盖清单
 
 | 文件 | 结论 | 依据 |
 |------|------|------|
-| | 通过 / 有问题 / 无适用规范 | |
+| `lib/task.js` | **有问题** | R1（completed 锁被同值 mode 重写绕过）、R2（deadline+planning 混合态）、R3（completion 时仍抬 stage） |
+| `lib/state.js` | 通过 | `taskSummaryOf` 的 `mode` 恒为 `null`/字符串，无 `undefined`（下 P8 实测） |
+| `lib/breadcrumb.js` | 通过 | `mode` 只进文本，`source` 未新增字段；非 deadline 逐字一致（下「高危点 8」） |
+| `lib/board.js` | 通过 | `readTask` 归一化非字符串为 `null`（下 P9 实测） |
+| `lib/client.js` | 有问题（non-blocking） | R4：徽标只落在会话 chip + 浮层当前任务卡，真正的看板详情头未渲染 |
+| `lib/index.js` | 通过 | 工具描述与 mode 透传准确；无判定逻辑读取 mode |
+| `skills/_templates/work-types.md` | 有问题（non-blocking） | R5：同文件 105 行仍写 `quick/standard`，与新增 114–122 行自相矛盾 |
+| `skills/dsh-trellis-sun-feat/SKILL.md` | 有问题（non-blocking） | R5：frontmatter description 仍写「按 quick/standard 推进」 |
+| `skills/dsh-trellis-sun-issue/SKILL.md` | 通过 | 新增行与实现一致（`fix` + `in_progress`） |
+| `skills/dsh-trellis-sun-refactor/SKILL.md` | 通过 | 模式行已补 `deadline` |
+| `skills/dsh-trellis-sun-start/SKILL.md` | 有问题（non-blocking） | R5：35 行仍称「task.json（status=planning）」，与相邻 33 行新增说明矛盾 |
+| `README.md` / `README_EN.md` | 有问题（non-blocking） | R4：宣称「看板…显示紧急角标」，实现只覆盖浮层当前任务卡 |
+| `skills/_templates/feat/design.md` | 有问题（non-blocking） | R5：`execution_lane: standard   # quick \| standard` 未同步（该文件本次未改） |
+| `test/task-mode.test.js` | 有问题（non-blocking） | R6：13 用例全绿，但 completed 锁用例只测 `standard` 重写（:186），漏掉 R1 路径 |
+| `.trellis/tasks/feat-12-08-deadline-mode/*` | 见「文档审查」 | prd/design/spec-delta 逐维见 S1–S4 |
+| `.trellis/tasks/issue-12-08-fastforward-allowlist/*` | 非本次评审对象 | companion issue 记录，仅登记；其「fastforward 不可设置」已被本 diff 修复（P10 实测） |
 
-## 发现
+**测试基线**：`node --test` → 376 tests / pass 374 / fail 2，失败项为 `not ok 226 - the --reseed CLI path runs without any profile` 与 `not ok 227 - --project with no value fails instead of writing into cwd`（改动前既有，与本改动无关）；`node --test test/task-mode.test.js` → 13/13 通过。
 
-| 编号 | 级别 | 问题 | 文件:行号 | 引用原文 | 证据（命令/输出） | 状态 |
-|------|------|------|-----------|----------|------------------|------|
-| R1 | | | | | | open |
+## 高危点逐条结论（含通过项依据）
 
-- 证据三要素（文件:行号 + 引用原文 + 复现命令/输出）缺一不可；证据不足的结论写「疑似 / 未验证」，**不许把猜测写成发现**。
+| # | 高危点 | 结论 | 依据 |
+|---|---|---|---|
+| 1 | 相位旁路：`mode` 是否参与相位/授权判定 | **通过** | `lib/state.js:88-99` `phaseForTask` 只读 `status`/`work.type`/`work.stage`；`lib/readonly.js:79-84` `authorizationOf(phase)`、`:93-97` `trimToolsFor(authorization)` 入参只有相位。`grep -n "execution_lane\|\.mode\b" lib/*.js` 在判定链路仅命中 `archive.js:125-132` 的 `sandboxPolicy.mode`（无关）。deadline 的写权限完全来自起跑 stage：`stagePhase('feat','impl')='in_progress'`（im 2 vs codeIdx 2）→ `authorizationOf` → `authorized` → `trimToolsFor` → `null`（下 P0 实测链）。`lib/index.js:191` 相位入口 `phaseForTask(task, inline)` 同样不吃 mode。 |
+| 2 | 门禁零降级：`checkStepsCompletion` / `verification:'human'` / 归档 Git 检查 | **通过** | `lib/task.js:1052-1070` 完结门禁只按 `args.status==='completed'` 触发，不读 mode；`checkStepsCompletion`（`:354-384`）未被本 diff 触及。实测：deadline 任务 + `verification:'human'` 由 ai 自签 → `{"ok":false,"error":"[trellis/steps_unverified] 以下步骤未通过质量验证：Ship it（人工验收未确认）…"}`；同一步骤 `verifiedBy:'human'` 才放行。归档门禁在 `lib/archive.js:182-194`（`status!=='completed'` 拒绝 + `checkStepsCompletion` + `checkGitCleanliness`），本次 diff **未改该文件**，且其中 `mode` 仅出现为 `sandboxPolicy.mode`。 |
+| 3 | 两阶段验证：`applyStepUpdate` 是否被削弱 | **通过** | `git diff 95e9aa3..b5a96d3 -- lib/task.js | Select-String 'applyStepUpdate|verified'` 命中数 = 0；`applyStepUpdate`（`lib/task.js:300-347`）与门禁零改动。新增用例 `test/task-mode.test.js:192-223` 反而钉住了 ai 未验证不得完结。 |
+| 4 | 白名单单一真源：三处模式校验是否共用 `MODE_BY_TRACK` | **通过（分工无绕过路径）** | `validateCreateArgs` 用 `modesFor`（`lib/task.js:484`）；`validateUpdateArgs` 用派生的 `ALL_MODES`（`:815`，`ALL_MODES` 由 `MODE_BY_TRACK` 派生，`:54`）；`updateTaskRecord` 按轨道复核 `modesFor(workType)`（`:939`）。唯一落盘路径：`lib/index.js:810` `validateUpdateArgs` → `:828` `updateTaskRecord`；`work.mode` 的写点只有 `task.js:1017-1018`，`buildTaskJson`（`:429`）只被 `createTaskRecord:669` 用 `validateCreateArgs` 的归一化结果调用。实测跨轨拒绝：refactor + `quick` → `mode 必须是 standard | fastforward | deadline（轨道 refactor；当前：quick）`；feat + `fastforward` 同样被拒（P10）。 |
+| 5 | status↔stage 耦合与升格顺序 | **顺序正确，但有 2 个组合缺陷** | 顺序：强制 status（`:956`）→ stage 合法性（`:961`）→ merged（`:973-979`）→ 抬升（`:984-994`，回写 `args.stage`）→ 耦合校验（`:996`）→ 落盘（`:1020`）。正常升格路径正确（P7 前的 planning/prd → in_progress/impl）。缺陷见 R3：「stage 被抬了但 status 没跟着」（显式 `status='planning'`）与「completed 时仍抬 stage」。 |
+| 6 | completed 锁是否可被绕过 | **不通过 → R1** | 同值 mode 重写路径绕过（completed→in_progress 静默发生）；`{mode,status}` 同传路径被正确拒绝（P6）。 |
+| 7 | lossless JSON：`taskSummaryOf` / `readTask` / 面包屑 `source` | **通过** | `lib/state.js:404,416` 与 `lib/board.js:75,144` 全部 `null` 归一；实测 legacy 任务 `taskSummaryOf` 返回 `{"…","mode":null}` 且 `undefinedKeys=[]`；`work.mode=42` 的畸形任务 `readTask` 返回 `mode:null` 且 `undefinedKeys=[]`。面包屑 `source`（`lib/breadcrumb.js:257-263`）未新增字段，实测 `'mode' in source === false` 且无 undefined 值。 |
+| 8 | 面包屑副作用 | **通过** | `lib/breadcrumb.js:226` `const modeTag = mode === 'deadline' ? ' · mode=deadline' : ''`、`:232-236` 只在 `mode==='deadline'` 时改 body，`:228` 仅拼接 `modeTag`；非 deadline 时 `modeTag=''` 且不进入 body 分支 ⇒ 与改动前字符串完全相同（用例 `test/task-mode.test.js:249-251`：`plain === standard` 且不匹配 `/mode=/`）。`mode` 不参与任何判定（见第 1 点）。 |
+| 9 | 回归风险：其他模式白名单调用方 | **未全同步 → R5** | 工具 schema（`lib/index.js:506-517,721-726`）、README/README_EN、work-types、4 个 SKILL 均已更新；但仍有 4 处遗留（R5）。 |
 
-## 验证证据
+## 代码审查发现
 
-- `dsh-trellis-sun-check`：
-- 项目质量门（编译/测试/运行验证，按项目配置的规范文件（`.trellis/doc.json` 的 files；无配置时使用 root 默认目录））：
+### R1（blocking）completed deadline 任务重写同值 mode，会把 `status` 静默改回 `in_progress`
+
+- 位置：`lib/task.js:954-958`（配合 `:945-952` 的锁）
+- 引用原文：
+  - `:947` `if (taskJson.status === 'completed' && args.mode !== currentMode) {`
+  - `:956-958`
+    ```js
+    if (args.mode === 'deadline' && args.status === undefined) {
+      args = { ...args, status: 'in_progress' }
+    }
+    ```
+- 问题：锁只在「mode 发生变化」时生效；当已完成任务的 `work.mode` **本来就是** `deadline`，`task_update({ slug, mode: 'deadline' })` 通过锁，随后 `:956` 把 `status` 强制改成 `in_progress` 并落盘。一个语义上是「重申当前模式」的调用，静默地把已完成任务拉回写码态——正是 PRD 决策 D5（`prd.md:73`「否则 `task_update` 可把 `completed` 任务拉回写码态」）与 `:942-944` 注释要防的结果。工具 description（`lib/index.js:724`）写「Switching to `deadline` also moves status to in_progress」，实现却在「未切换、只是重写同值」时也生效。
+- 复现（存成 `%TEMP%\r1.mjs` 后 `node %TEMP%\r1.mjs`）：
+  ```js
+  import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, statSync } from 'node:fs'
+  import { tmpdir } from 'node:os'
+  import path from 'node:path'
+  const base = 'file:///C:/Code/projects/dsh-trellis-sun/lib/'
+  const { updateTaskRecord } = await import(base + 'task.js')
+  const fs = {
+    async resolve(p) { return { targetKey: path.resolve(p), displayPath: p } },
+    async stat(t) { try { const s = statSync(t.targetKey); return s.isFile() ? { type: 'file' } : { type: 'dir' } } catch { return undefined } },
+    async readText(t) { return readFileSync(t.targetKey, 'utf8') },
+    async writeText(t, c) { mkdirSync(path.dirname(t.targetKey), { recursive: true }); writeFileSync(t.targetKey, c) },
+  }
+  const root = mkdtempSync(path.join(tmpdir(), 'r1-'))
+  const mk = (slug, body) => { const d = path.join(root, '.trellis', 'tasks', slug); mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, 'task.json'), JSON.stringify(body, null, 2)) }
+  const st = (slug) => JSON.parse(readFileSync(path.join(root, '.trellis', 'tasks', slug, 'task.json'), 'utf8'))
+  mk('feat-12-08-done', { title: 'Done', status: 'completed', work: { type: 'feat', mode: 'deadline', stage: 'check', execution_lane: 'deadline' } })
+  console.log('deadline:', JSON.stringify(await updateTaskRecord(fs, root, { slug: 'feat-12-08-done', mode: 'deadline' }, {})), '=>', st('feat-12-08-done').status)
+  mk('feat-12-08-done2', { title: 'Done2', status: 'completed', work: { type: 'feat', mode: 'standard', stage: 'check' } })
+  console.log('standard:', JSON.stringify(await updateTaskRecord(fs, root, { slug: 'feat-12-08-done2', mode: 'standard' }, {})), '=>', st('feat-12-08-done2').status)
+  ```
+- 实测输出：
+  ```
+  deadline: {"ok":true,"slug":"feat-12-08-done","taskDir":".trellis/tasks/feat-12-08-done","taskJson":{...},"gitCheck":null} => in_progress
+  standard: {"ok":true,...} => completed
+  ```
+  对照：`standard` 任务重写同值 mode 后 `status` 保持 `completed`；只有 `deadline` 会被改成 `in_progress`。显式改 mode 的路径本身是好的：completed + `{mode:'deadline'}`（当前 standard）→ `{"ok":false,"error":"已完成任务的 mode 只读：请先把 status 改回 in_progress，再变更执行模式"}`。
+- 建议：`:956` 增加 `taskJson.status !== 'completed'`（或仅在 `args.mode !== currentMode` 时强制 status）。
+- 测试盲区：`test/task-mode.test.js:186` 只断言 `standard` 的同值重写「仍允许」，未断言 `deadline` 同值重写后 `status` 不变 —— 现用例在该路径上给出假绿灯。
+
+### R2（non-blocking，但需二选一处置）`mode='deadline'` + 显式 `status='planning'` 会落成「混合态」，与 `spec-delta` 增量 2 的「禁止混合态」冲突
+
+- 位置：`lib/task.js:489-494`（status 默认）与 `:513`（耦合校验只在 `status==='in_progress'` 时生效）
+- 引用原文：
+  - `:489-494` `const status = typeof args.status === 'string' && args.status ? args.status : mode === 'deadline' ? 'in_progress' : 'planning'`
+  - `:513` `if (status === 'in_progress' && stagePhase(workType, effectiveStage) === 'planning') {`
+  - 与之冲突的文档：`spec-delta.md:35`「**禁止混合态**：不允许 `mode='deadline'` 搭配规划型 stage（会被 status↔stage 耦合校验拒绝）。」、`design.md:199`「不允许 `mode='deadline'` 配规划型 stage」、`design.md:90`「显式传 `mode='deadline', stage='design'` 会被第 465 行拒绝」。
+- 实测（`validateCreateArgs`/`buildTaskJson` 纯函数，逐条可复跑）：
+  - `validateCreateArgs({workType:'feat',title:'T',mode:'deadline',status:'planning'})` → `{"ok":true}`，落盘 `status=planning, stage=prd, phase=planning`，`restrictDenyFor('planning')` = `write,edit,dsh_trellis_sun_task_create,dsh_trellis_sun_task_skip,dsh_trellis_sun_task_archive,dsh_trellis_sun_ui_update`（**write/edit 被剔除**）。
+  - `validateCreateArgs({workType:'feat',title:'T',mode:'deadline',stage:'design'})` → `{"ok":false,"error":"status=in_progress 与规划型阶段 \"design\" 冲突…"}`（文档此条成立）。
+  - `validateCreateArgs({workType:'feat',title:'T',mode:'deadline',stage:'design',status:'planning'})` → `{"ok":true}`，落盘 `status=planning, stage=design`。
+- 影响：任务自称 deadline（面包屑追加「⏱ deadline 模式：先做…」，`lib/breadcrumb.js:232-236`），但工具面仍是只读，模型会先按提示尝试写码再被拒；且这是 spec 增量要长期约束的形态。无越权后果（严格更保守），故定为 non-blocking。
+- 处置（择一）：create 路径拒绝 `mode='deadline' && status==='planning'`；或承认该形态并改写 `design.md:78/90/199`、`spec-delta.md:35`。
+
+### R3（non-blocking）「stage 被抬了但 status 没跟着」与「completed 时仍抬 stage」两个组合
+
+- 位置：`lib/task.js:984-994`
+  ```js
+  if (args.mode === 'deadline' && args.stage === undefined && stagePhase(workType, mergedStage) === 'planning') {
+    const track = TRACKS[workType]
+    if (track) { mergedStage = track.in_progress; args = { ...args, stage: mergedStage } }
+  }
+  ```
+- 组合 A（status 没跟着）：planning/prd 任务 `updateTaskRecord({slug, mode:'deadline', status:'planning'})` → `{"ok":true,"status":"planning","stage":"impl","phase":"in_progress"}`。落盘后 `status=planning` 但阶段已进入写码段；预检只防「in_progress + 规划型 stage」单向，故放行（`phaseForTask` 吃 stage ⇒ 该任务实际可写）。
+- 组合 B（完成态仍抬 stage）：planning/prd 任务 `updateTaskRecord({slug, mode:'deadline', status:'completed'})` → `{"ok":true,"status":"completed","stage":"impl","mode":"deadline","phase":"completed"}`。任务从未进入 `impl`，`work.stage` 却被改写成 `impl`——历史轨迹被伪造，且此路径不经过 `:996` 的 in_progress 校验（`mergedStatus` 是 completed）。
+- 影响：数据轨迹失真，不放松任何门禁（完成仍过 steps/git 门禁）。建议抬升条件排除 `mergedStatus === 'completed'`，并在显式 `status='planning'` 时给出明确提示或拒绝。
+
+### R4（non-blocking）Web 徽标只落在会话 chip 与浮层当前任务卡；真正的看板详情头/看板行没有渲染 mode
+
+- 位置与引用：
+  - 会话 chip：`lib/client.js:3176` `react.createElement(ModeBadge, { mode: summary.mode, t })`（`ModeBadge` 定义 `:1196-1221`，中性描边 `TB.color.borderStrong` + `TB.color.textSecondary`，符合 v2）——数据源 `taskSummaryOf` 已带 `mode`（`lib/index.js:409`）。
+  - 浮层当前任务卡：`lib/client.js:1770` `… task.mode === 'deadline' ? t('modeDeadline') : ''`（`data-current-card` 区块，`:1749`）。
+  - **看板详情头未改**：`lib/client.js:2475` `react.createElement('span', null, taskTypeLabel(task.workType, t) + ' · ' + phaseLabel)`（`KanbanDetails`，`:2416`）——这正是设计所说的「类型 · 阶段」详情头，仍不含 mode。
+  - **看板表格行未改**：`lib/client.js:2761` 仅 `TypeBadge`。
+  - 与之不符的文档：`README.md:130`「会话 chip 与看板对 deadline 任务显示「紧急」角标」、`design.md:146`「**看板详情头**（`1734`）：把模式并入同一行」。
+- 依据：`design.md:146` 指的 `1734` 在 base 快照上是浮层当前任务卡的 meta 行（base `lib/client.js:1734` 即当前 `:1770`），不是 `KanbanDetails` 的详情头；本次实现按该（错标的）锚点改了浮层卡，真正的大看板详情头 `:2475` 与行 `:2761` 仍未渲染。数据层已就绪（`lib/board.js:144` 下发 `mode`），纯属渲染缺口。
+- 影响：`mode` 可见性在「展开看板」这一主视图缺失，README 表述超前。建议补 `:2475`（与 `:1770` 同法并入同一行），或把 README/design 的措辞收窄为「会话 chip 与激活浮层」。
+
+### R5（non-blocking）模式白名单的文档同步仍有 4 处遗留（同一事实多处硬编码）
+
+| 位置 | 引用原文 | 问题 |
+|---|---|---|
+| `skills/dsh-trellis-sun-feat/SKILL.md:3` | `description: "…按 quick/standard 推进 prd -> design -> impl -> review -> check。…"` | 技能签名（用户选择技能时看到的第一句）仍排除 deadline |
+| `skills/_templates/work-types.md:105` | `| 新功能 / 功能改造 | dsh-trellis-sun-feat | 按 quick/standard 推进 prd→design→impl→review→check | feat-<mm-dd>-... |` | 与同文件本次新增的 114–122 行（三模式表）自相矛盾 |
+| `skills/_templates/feat/design.md:4` | `execution_lane: standard   # quick | standard` | 产物模板注释里的模式表未同步（该文件本次未改） |
+| `skills/dsh-trellis-sun-start/SKILL.md:35` | `工具会自动写入 .trellis/tasks/<slug>/task.json（status=planning）、…` | 与相邻 33 行新增的「deadline … 加 status=in_progress 起跑」直接矛盾 |
+
+- 说明：`grep -rn "quick.*standard" lib skills test README.md README_EN.md` 剩下未覆盖的就是这 4 处（其余命中均为本次已同步或 `test/task-mode.test.js` 的断言）。
+
+### R6（non-blocking nit）新测试的两处小问题
+
+- 位置 `test/task-mode.test.js:259`：`test('taskSummaryOf carries mode as null or string, never undefined', () => {  const phase = 'in_progress'` —— 两条语句挤在同一行，与文件其余风格不一致（不影响执行）。
+- 测试盲区（实质问题）：见 R1——`a completed task keeps its mode read-only`（`:173-190`）只覆盖 `standard` 同值重写，未覆盖 `deadline` 同值重写，恰好漏掉唯一的真实缺陷路径。
 
 ## 文档审查（小审 S1–S4）
 
-按 `_templates/doc-review.md` 逐维过一遍本任务的文档产物；**没有引用的意见不写成发现**。
-
 | 文档 | S1 引用能落地 | S2 无占位与空洞 | S3 验收可测 | S4 文内自洽 | 结论 |
 |------|---------------|-----------------|-------------|-------------|------|
-| `prd.md` | | | | | |
-| `design.md` | | | | | |
+| `prd.md` | 有 1 处行号错配（S1-4） | 通过 | 7/8 条可判定（S3-1） | 通过 | 需修 S1-4、S3-1 |
+| `design.md` | 有 3 类问题（S1-1/2/3） | 有 1 处悬空疑问（S2-1） | 通过 | 有 1 处自相矛盾（S4-1） | 需修 |
+| `spec-delta.md` | 1 处措辞与实现不符（S1-5） | 通过 | 通过 | 通过（增量 4 见 S4-2 说明） | 需修 S1-5 |
 
-| 编号 | 维度 | 级别 | 问题 | 位置 | 引用原文 | 处理 |
-|------|------|------|------|------|----------|------|
-| DR1 | | | | | | open |
+### S1-1（non-blocking）`design.md` 的 `modeError` 文案模板与实际输出字段顺序相反
 
-- 覆盖要求：本任务的每份文档都要有一行；行数对不上即视为未完成。
-- S1 / S2 / S3 命中未处理 → 不得勾选下方「通过」。
+- 位置：`design.md:47` 引用原文 `` return { ok: false, error: `mode 必须是 ${allowed.join(' | ')}（当前：${mode}；轨道 ${workType}）` } ``
+- 实际：`lib/task.js:73` `return `mode 必须是 ${modesFor(workType).join(' | ')}（轨道 ${workType}；当前：${mode}）``
+- 依据：实测错误串为 `mode 必须是 standard | fastforward | deadline（轨道 refactor；当前：quick）`；`test/task-mode.test.js:78,87` 也按「轨道 xx」匹配。design 把「（当前…；轨道…）」写成反而顺序，且把 `modesFor` 内联成 `allowed`，属可直接照抄就错的模板。
+
+### S1-2（non-blocking，但必须改）`design.md §5.1` 描述的三件事都不在 `validateUpdateArgs` 里
+
+- 位置：`design.md:96` `**5.1 `validateUpdateArgs`（`lib/task.js:754`）**`；`:98` 「白名单改由 `modesFor(workType)` 判定（`workType` 在该函数内由 task 或 args 得出，沿用现有解析）」；`:100` 「**已完成任务禁止改 mode**：`current.status === 'completed'`（或 mergedStatus 为 completed）时…文案「已完成任务不能变更执行模式」」
+- 实际（`lib/task.js:811-817`、`:936-953`）：
+  - `validateUpdateArgs` 是纯形态校验、拿不到 `task.json`，只查派生并集：`:815` `if (mode && !ALL_MODES.includes(mode))`；函数内**没有**任何 `workType` 解析；
+  - 按轨道复核与 completed 锁都在 `updateTaskRecord`：`:939` `if (!modesFor(workType).includes(args.mode))`、`:947` `if (taskJson.status === 'completed' && args.mode !== currentMode)`；
+  - 实际文案是 `已完成任务的 mode 只读：请先把 status 改回 in_progress，再变更执行模式`（`:950`），没有「或 mergedStatus 为 completed」这一分支。
+- 依据：`grep -n "modesFor\|ALL_MODES" lib/task.js` → `484/815/939`，与 design 所述位置不符。实现分工本身是**正确**的（也已在代码注释里说明），需要改的是 design。
+
+### S1-3（non-blocking）`design.md §7` 的 `client.js` 行号在本快照上已全部漂移，且「看板详情头」标注错了位置
+
+- `design.md:135/145` 写「会话 chip（`lib/client.js:3136-3143`）」「`3136-3143` 的 body 片段」：在当前 `lib/client.js:3136` 是 `const openExpanded = react.useCallback(() => {`；真实 chip body 在 `:3172-3180`。
+- `design.md:135/146` 写「看板详情头（`lib/client.js:1734`）」：当前 `:1734` 是 `const [notice, setNotice] = react.useState(null);`；`:1770` 是**浮层当前任务卡** meta 行；真正的看板详情头是 `KanbanDetails` 的 `:2475`（见 R4）。
+- `design.md:96/102/104` 的 `lib/task.js:754/836/905`、`design.md:71/87` 的 `:437`/「第 465 行」、`design.md:129` 的 `lib/index.js:1513`、`design.md:139/140` 的 `lib/state.js:407-414`、`lib/board.js:134-147`：逐条核对后确认**在 base `95e9aa3` 上全部准确**（例：`git show 95e9aa3:lib/task.js` 第 905 行 = `if (mergedStatus === 'in_progress' && stagePhase(...)`；当前为 `:996`），属本次改动自身造成的行号位移，不是笔误。
+- 依据：`design.md:10` 的链路本身经核实成立（`stagePhase('feat','impl') → 'in_progress'`；`authorizationOf('in_progress') → 'authorized'`；`trimToolsFor('authorized') → null`；`readonlyInstructionFor('authorized') → null`，`lib/readonly.js:191`）。建议 design 里改为「符号 + 语句」引用，避免每次落地即失效。
+
+### S1-4（non-blocking）`prd.md:56` 把 `lib/task.js:925` 标成「status/stage 强耦合校验」
+
+- 位置：`prd.md:56` `` | `lib/task.js:380` `:447` `:764` `:925` | 模式白名单、`execution_lane` 同步、`status`/`stage` 强耦合校验 | ``
+- 依据：在 base 快照上，`:447`/`:764` 确实是两处 `['quick','standard']` 白名单；`:380` 是 `buildTaskJson`（函数体 `:388` 为 `execution_lane: mode`，标注可接受）；但 `:925` 是 `if (args.mode !== undefined) {`（mode 落盘块），**强耦合校验在 base `:905`**。当前对应 `:484`/`:815-816`/`:421,429`/`:996`。
+
+### S1-5（non-blocking）`spec-delta.md` 增量 1 把「更新侧查同一张表」落在 `validateUpdateArgs`
+
+- 位置：`spec-delta.md:15` 「创建（`validateCreateArgs`）与更新（`validateUpdateArgs`）**必须查同一张表**」
+- 实际：更新侧的按轨道判定在 `updateTaskRecord`（`lib/task.js:939`），`validateUpdateArgs` 只查由该表派生的并集（`:815`，`ALL_MODES` 定义在 `:54`）。
+- 依据：如按现措辞合并进常驻 spec，后续维护者会认为 `validateUpdateArgs` 能拿到 track（它拿不到），或在并集处补写第二份白名单，正好违反本条想要禁止的事。建议改为「更新侧在 `updateTaskRecord` 按轨道复核，`validateUpdateArgs` 只做该表派生的并集前置否决」。
+
+### S2-1（non-blocking）`design.md:78` 留了一个未回答的疑问，且答案与 Non-goals 相反
+
+- 位置：`design.md:78` `// deadline 起跑即写码段；显式 status 优先（用户可传 planning 做「先做但留规划窗」？见 Non-goals）`
+- 依据：设计文里留「？」表示该分支未被决策；`design.md:199` Non-goals 又写「不允许 `mode='deadline'` 配规划型 stage（不做「带只读窗的 deadline」这种混合态）」，而代码实际**允许**（R2 实测 `ok:true`，落盘 `status=planning`、写工具被裁剪）。S2 与 S4 同一处根因，需明确取一种口径并补测试。
+
+### S3-1（non-blocking）验收标准第 7 条的「Web 徽标显示 deadline」无法用命令/断言判定
+
+- 位置：`prd.md:41` 「…；Web 徽标显示 `deadline`。」；`design.md:167` 又明说「现有 `test/` 中**没有**对 i18n 键或 chip 渲染的断言…新增断言只落在数据层」。
+- 逐条判定（prd 8 条）：①创建态四字段+`phase` 可判定（读 `task.json` / 返回 `phase`）；②`restrictDenyFor` 断言可判定（`test/task-mode.test.js:123-129`）；③issue/refactor stage 可判定（`:96-110`）；④中途升格+`execution_lane` 可判定（`:131-152`）；⑤分轨白名单+错误文案可判定（`:81-94`）；⑥门禁回归可判定（`:192-223`，另见本报告高危点 2 的 human 卡点实测）；⑦面包屑半可判定、**Web 徽标不可判定**（本项命中）；⑧「单测覆盖五方面」可判定（13/13 通过）。
+- 影响：该验收项只能靠人眼；且实际渲染范围比 README 宣称的窄（R4）。建议改为「数据层 `mode` 字段（可断言）+ 会话 chip 与浮层当前任务卡目视确认」，或在客户端补一条可跑的结构断言。
+
+### S4-1（non-blocking，但必须改）`design.md` 的 Non-goals 与 §7/决策 R1 自相矛盾
+
+- 位置：`design.md:200` `- 不改 Web UI（§7）。`
+- 反证：`design.md:133` `## 7. Web 徽标（已确认要做）`；`design.md:208` `| R1 | Web 徽标做不做 | **做**：按 §7 打通「数据字段 + 中性描边角标」…|`；`prd.md:73` `| D4 | Web 徽标是否显示 deadline | **显示** |`；实际代码也已改 `lib/client.js`。§10 该条显然是套用旧模板未删，属直接自相矛盾。
+
+### S4-2（不判命中，说明依据）`design.md §7`「要做」与 `spec-delta` 增量 4「**可以**携带 `mode`」
+
+- 位置：`spec-delta.md:58` 「13. **`work.mode` 的展示契约**：…**可以**携带 `mode`，但必须遵守两条既有约定…」 vs `design.md:133/208`、`prd.md:73`。
+- 判定：**不矛盾**。增量 4 是常驻 spec 的约束条款（「若下发则必须 null 非 undefined、非 deadline 不渲染空胶囊、只允许中性描边」），用「可以」是正确的许可式措辞；是否显示属产品决策，记在 prd D4/design §7。其后的「必须」两条（lossless、不渲染空胶囊）与实现一致（`ModeBadge` 非 deadline 返回 `null`；`TB.color.borderStrong`/`textSecondary`/`R.xs`/`T.xs` 均存在于 `lib/client.js:1079-1115`）。
+- 唯一建议：增量 4 可加半句「本插件在产品侧要求显示（PRD D4）」，免得下一轮再纠结「要做 vs 可以」。
 
 ## 结论
 
-- [ ] 通过（含 `dsh-trellis-sun-check` 与任务要求的验证）
-- [ ] 需修复后重审
-- 历轮状态（编号稳定，保留 open / fixed / wontfix；同一问题连续 3 轮 blocking 或总轮次超过 3 轮 → 转人工）：
+**blocking**（需修复后重审）
+
+必须修（blocking）：
+- **R1** —— completed deadline 任务重写同值 mode 会把 `status` 静默改回 `in_progress`，绕过本次新增的 completed 锁；须补 `taskJson.status !== 'completed'` 约束与对应用例（含 `deadline` 同值重写断言）。
+
+同轮应一并处理（否则本次交付即带已知缺陷/文档失真，下一轮仍会拦）：
+- **R2 / S2-1** —— deadline+显式 `status='planning'` 的混合态：改码拒绝，或改 `design.md:78/90/199` 与 `spec-delta.md:35` 承认之。
+- **R4** —— 看板详情头 `lib/client.js:2475`（或看板行 `:2761`）补 `mode`，或收窄 `README.md:130`、`design.md:146` 的表述。
+- **R5** —— 4 处遗留模式表同步（`feat/SKILL.md:3`、`work-types.md:105`、`_templates/feat/design.md:4`、`start/SKILL.md:35`）。
+- **S1-2 / S1-5** —— design §5.1 与 spec-delta 增量 1 的「校验落点」措辞必须先与实现对齐，再合并进常驻 spec。
+- **S4-1** —— 删掉 `design.md:200`「不改 Web UI（§7）」。
+
+可下轮处理（non-blocking）：R3（完成态抬 stage）、R6（测试行格式）、S1-1、S1-3、S1-4、S3-1。

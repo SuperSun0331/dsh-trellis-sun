@@ -1,6 +1,6 @@
 ---
 name: dsh-trellis-sun-feat
-description: "功能特性工作流：新功能开发或重大特性改造，按 quick/standard 推进 prd -> design -> impl -> review -> check。不可用于 Bug 修复（使用 dsh-trellis-sun-issue）或重构（使用 dsh-trellis-sun-refactor）。"
+description: "功能特性工作流：新功能开发或重大特性改造，按 quick/standard/deadline 推进 prd -> design -> impl -> review -> check（deadline 为紧急模式，跳过规划门禁但验收门禁不放松）。不可用于 Bug 修复（使用 dsh-trellis-sun-issue）或重构（使用 dsh-trellis-sun-refactor）。"
 ---
 
 # dsh-trellis-sun-feat

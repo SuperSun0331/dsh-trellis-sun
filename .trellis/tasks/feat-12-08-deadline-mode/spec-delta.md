@@ -10,9 +10,11 @@
 **增量正文**：
 
 > 8. **执行模式按轨道声明**：`task.json.work.mode`（同义字段 `execution_lane`）的允许取值由
->    「轨道 → 模式集合」单一表给出（`lib/task.js` `MODE_BY_TRACK` / `modesFor`）：
+>    「轨道 → 模式集合」单一表给出（`lib/task.js` `MODE_BY_TRACK` / `modesFor` / `modeError`）：
 >    `feat`/`issue` = `quick | standard | deadline`；`refactor` = `standard | fastforward | deadline`。
->    创建（`validateCreateArgs`）与更新（`validateUpdateArgs`）**必须查同一张表**，
+>    **按轨道判定落在能读到 task.json 的那一层**：创建路径 `validateCreateArgs` 直接查表；
+>    更新路径的 `validateUpdateArgs` 是**纯形态校验**（读不到 task.json），只校验
+>    `mode ∈ ALL_MODES`（并集），真正的按轨道复核在 `updateTaskRecord` 读盘之后。
 >    禁止在任一校验点写死全局白名单——历史缺陷：全局 `['quick','standard']` 使 `refactor` 文档声明的
 >    `fastforward` 永远无法通过工具设置（issue-12-08-fastforward-allowlist）。错误文案由该表生成并注明轨道。
 
@@ -32,10 +34,15 @@
 >    - **规划产物事后补**：`prd.md` / `design.md` 由播种生成，实施中或收尾时补记；不新增产物文件名。
 >    - **验收零降级**：`checkStepsCompletion`、`verification:'human'` 卡点、归档前 Git 清洁检查照旧；
 >      不得以「任务紧急」为由跳过 check 或放宽步骤验证。
->    - **禁止混合态**：不允许 `mode='deadline'` 搭配规划型 stage（会被 status↔stage 耦合校验拒绝）。
+>    - **禁止混合态**：不允许 `mode='deadline'` 搭配规划型 stage（会被 status↔stage 耦合校验拒绝），
+>      也**不允许**搭配显式 `status='planning'`（创建与更新两路都拒绝）——否则会产出「面包屑喊着先做、
+>      `write`/`edit` 却被 `PLANNING_TRIM` 剔除」的反态任务。
 >    - **已完成任务不得变更模式**：`status='completed'` 时 `mode` 只读，防止已完成任务被拉回写码态。
+>      **同值重申不算变更**：`args.mode === 当前 work.mode` 必须放行；但放行时**不得**触发 deadline 的
+>      `status='in_progress'` 默认与 stage 抬升，否则一个本来就已完成且已是 deadline 的任务会被静默
+>      复活成 `in_progress`（review R1），或其展示用 stage 被改写成 `impl`（review R3）。
 >    - **中途升格**：允许把进行中的普通任务 `mode` 改为 `deadline`，此时规划型 `stage` 自动抬到
->      该轨道的 `track.in_progress`，且必须在校验前生效（否则耦合校验误拒）。
+>      该轨道的 `track.in_progress`，且必须在校验前生效（否则耦合校验误拒）；`status='completed'` 的任务除外。
 
 ## 增量 3 · 面包屑可按 mode 追加提示，但不得据此改相位
 
@@ -64,6 +71,8 @@
 >     `phaseDotColor` 占用（执行中 brand / 完成 successSoft），符合 v2「单强调色」原则。
 >     新增模式文案必须两种 locale 各加一个 i18n 键（zh `modeDeadline: '紧急'` / en `'Deadline'`），
 >     且键名随模式命名归一（`mode<CamelMode>`），便于后续模式扩展时机械补齐。
+>     > 「**可以**携带」是常驻 spec 的许可式措辞（不强制每个模式都上 UI）；本次 deadline 由于产品决策
+>     > 明确要求人侧可见，渲染层必须落地——两者不冲突：规范的约束是「若展示，则遵守 null 与中性描边」。
 
 ## 不产生增量的部分（明确记录，避免下次重新论证）
 

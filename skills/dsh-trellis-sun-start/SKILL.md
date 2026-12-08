@@ -32,7 +32,7 @@ dsh_trellis_sun_task_create({
 
 - **模式按轨道校验**：`feat`/`issue` 接受 `quick | standard | deadline`；`refactor` 接受 `standard | fastforward | deadline`。`deadline` 用于特别紧急的任务——直接以写码阶段（feat `impl` / issue `fix` / refactor `apply`）加 `status=in_progress` 起跑，规划产物事后补，但收尾的 check 与归档门禁不放松。
 
-- **自动化动作**：工具会自动写入 `.trellis/tasks/<slug>/task.json`（status=planning）、播种初始产物模板，并同步写入会话指针 `.trellis/.runtime/sessions/`，使得每轮面包屑、工作流状态和 Web 徽标立即生效。
+- **自动化动作**：工具会自动写入 `.trellis/tasks/<slug>/task.json`（默认 `status=planning`；`mode=deadline` 时直接为 `in_progress` 并落在该轨道的写码阶段）、播种初始产物模板，并同步写入会话指针 `.trellis/.runtime/sessions/`，使得每轮面包屑、工作流状态和 Web 徽标立即生效。
 - **目录名严格校验**：slug 格式必须符合 `<work-type>-<mm-dd>-<短名>`（如 `feat-10-21-wechat-pay`），由工具自动生成和校验。
 - **严禁手动操作**：严禁手动 `mkdir` 创建任务目录，或手写 session json 文件。
 

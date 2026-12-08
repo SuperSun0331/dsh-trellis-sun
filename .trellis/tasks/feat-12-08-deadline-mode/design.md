@@ -42,10 +42,8 @@ export function modesFor(workType) {
 错误文案由同一表生成，避免两处各写一份：
 
 ```js
-const allowed = modesFor(workType)
-if (!allowed.includes(mode)) {
-  return { ok: false, error: `mode 必须是 ${allowed.join(' | ')}（当前：${mode}；轨道 ${workType}）` }
-}
+// lib/task.js — modeError(workType, mode)
+return `mode 必须是 ${modesFor(workType).join(' | ')}（轨道 ${workType}；当前：${mode}）`
 ```
 
 **为什么不是全局白名单**：`fastforward` 本就走不通（`lib/task.js:447` 只认 quick/standard），说明「全局集合」这个模型本身就是错的——每加一种模式都得污染其余轨道。查表后 `refactor` 的 `fastforward` 同时修复。
@@ -72,13 +70,17 @@ work.stage='impl' → stagePhase('feat','impl') → 'in_progress'
 
 ```js
 const mode = typeof args.mode === 'string' && args.mode ? args.mode : 'standard'
-const allowed = modesFor(workType)
-if (!allowed.includes(mode)) return { ok: false, error: `mode 必须是 ${allowed.join(' | ')}（…）` }
+if (!modesFor(workType).includes(mode)) return { ok: false, error: modeError(workType, mode) }
 
-// deadline 起跑即写码段；显式 status 优先（用户可传 planning 做「先做但留规划窗」？见 Non-goals）
+// deadline 起跑即写码段：未显式给 status 时默认 in_progress。
+// 显式给 planning 与 deadline 互斥（spec-delta 增量 2「禁止混合态」）→ 直接拒绝，
+// 否则会产出「面包屑喊着先做、write/edit 却被 PLANNING_TRIM 剔除」的反态任务。
 const status = typeof args.status === 'string' && args.status
   ? args.status
   : (mode === 'deadline' ? 'in_progress' : 'planning')
+if (mode === 'deadline' && status === 'planning') {
+  return { ok: false, error: 'mode=deadline 不能与 status=planning 组合：…' }
+}
 ```
 
 之后既有逻辑自动收尾：
@@ -91,28 +93,37 @@ const status = typeof args.status === 'string' && args.status
 
 ## 5. 更新路径
 
-两处，顺序固定：先 `validateUpdateArgs` 定形态，再 `updateTaskRecord` 落盘。
+两处，职责分明：`validateUpdateArgs` 只做**纯形态校验**（它读不到 task.json，因此不知道轨道），
+轨道相关的一切判定都在 `updateTaskRecord`（读盘之后）。
 
-**5.1 `validateUpdateArgs`（`lib/task.js:754`）**
+**5.1 `validateUpdateArgs`（`lib/task.js`）**
 
-- 白名单改由 `modesFor(workType)` 判定（`workType` 在该函数内由 task 或 args 得出，沿用现有解析）。
-- `mode==='deadline'` 且未显式给 `status` → 默认 `status='in_progress'`。
-- **已完成任务禁止改 mode**：`current.status === 'completed'`（或 mergedStatus 为 completed）时若 `args.mode` 存在且不等于当前 mode → 拒绝，文案「已完成任务不能变更执行模式」。
+- 只校验 `mode ∈ ALL_MODES`（全部轨道取值的并集），错误文案列出并集；
+- **不**做按轨道判定、**不**做 completed 锁、**不**改 `status`——这三件事都需要 task.json，本函数是纯形态校验，看不到它。
 
-**5.2 `updateTaskRecord`（`lib/task.js:836`）**
+**5.2 `updateTaskRecord`（`lib/task.js`）—— 轨道判定与升格都在这里**
 
-第 905 行的耦合校验在「任务原在 `stage=prd`、本次只改 mode」时会误拒（规划型 stage + 新 status `in_progress`）。因此**在校验之前**插入一次抬升：
+按代码顺序（顺序敏感）：
 
-```js
-// Promote a planning-typed stage when upgrading to deadline in place.
-if (args.mode === 'deadline' && args.stage === undefined &&
-    stagePhase(workType, mergedStage) === 'planning') {
-  mergedStage = TRACKS[workType].in_progress
-  args = { ...args, stage: mergedStage }   // 让后续 `work.stage` 写入吃到同一值
-}
-```
+1. **按轨道校验**：`if (!modesFor(workType).includes(args.mode)) return modeError(workType, args.mode)`；
+2. **completed 锁**：当前 `taskJson.status === 'completed'` 且 `args.mode !== 当前 work.mode` → 拒绝，
+   文案「已完成任务的 mode 只读：请先把 status 改回 in_progress，再变更执行模式」。
+   **注意**：同值重申（`args.mode === 当前 mode`）不算变更，必须放行——但放行时**不得**触发下一条的 status 默认，
+   否则一个已完成且本来就是 deadline 的任务会被静默拉回 `in_progress`（review R1）；
+3. **混合态拒绝**：`args.mode === 'deadline' && args.status === 'planning'` → 拒绝；
+4. **status 默认**：`args.mode === 'deadline' && args.status === undefined && taskJson.status !== 'completed'`
+   → `args = { ...args, status: 'in_progress' }`；
+5. **stage 抬升**：`args.mode === 'deadline' && args.stage === undefined && mergedStatus !== 'completed'`
+   且合并后的 stage 属规划期 → `mergedStage = TRACKS[workType].in_progress`，并把同一个值回写进 `args.stage`；
+6. 之后才进入既有的 merged status↔stage 耦合校验（`if (mergedStatus === 'in_progress' && stagePhase(...) === 'planning')`），
+   再落盘 `work.mode` / `work.execution_lane` / `work.stage`。
 
-顺序敏感：必须在 905 行校验与 `taskJson.work.stage = args.stage` 之前生效。`TRACKS` 已从 `lib/state.js` 导入（`task.js` 现成的依赖）。
+**为什么 5、6 的顺序不能颠倒**：耦合校验在「任务原在 `stage=prd`、本次只改 mode」时会误拒
+（规划型 stage + 新 status `in_progress`）。抬升必须发生在校验之前，且回写 `args.stage`，
+否则校验放行了、写盘那里仍然用旧 stage。
+
+**为什么 completed 任务不抬升 stage**：已完成任务的 stage 是**展示用历史**，把它改写成 `impl`
+等于声称「做过实现」，而它可能从未进入过写码段（review R3）。
 
 ## 6. 面包屑（模型侧可观测）
 
@@ -132,18 +143,20 @@ if (args.mode === 'deadline' && args.stage === undefined &&
 
 ## 7. Web 徽标（已确认要做）
 
-现状：会话 chip 的槽位是「阶段 · 标题」（`lib/client.js:3136-3143`），看板详情头是「类型 · 阶段」（`lib/client.js:1734`），两者都**不读 mode**；`lib/board.js:134-147` 与 `lib/state.js:407-414` 的摘要对象也**不携带 mode**。因此要显示 deadline，需同时打通「数据字段」与「渲染」。
+现状（按符号定位，避免行号漂移）：会话 chip 的 body 片段渲染「阶段 · 标题」（`lib/client.js` 内 `TaskChip` 的 `summary.stage` 分支）；看板详情头在 `KanbanDetails`（渲染 `taskTypeLabel(...) + ' · ' + phaseLabel`）；看板行渲染 `TypeBadge` + 阶段名。这些位置都**不读 mode**；`lib/board.js` `readTask` 与 `lib/state.js` `taskSummaryOf` 的返回对象也**不携带 mode**。因此要显示 deadline，需同时打通「数据字段」与「渲染」。
 
 ### 7.1 数据层（两处，遵循 lossless-JSON 约定：可选字段用 `null`，禁止 `undefined`）
 
 - `lib/state.js` `taskSummaryOf`：返回值增加 `mode: (task.work && typeof task.work.mode === 'string') ? task.work.mode : null`；JSDoc 的返回类型同步补 `mode?: string|null`。
 - `lib/board.js` `readTask`：返回值增加 `mode`，取 `parsed.work.mode` 的字符串归一化，缺失为 `null`。
 
-### 7.2 渲染层（`lib/client.js`，三处）
+### 7.2 渲染层（`lib/client.js`，四处）
 
 - **i18n**：两种 locale 各加一个键，zh `modeDeadline: '紧急'`、en `modeDeadline: 'Deadline'`（插在 `phaseCompleted` 之后，保持现有分组顺序）。
-- **会话 chip**（`3136-3143` 的 body 片段）：`summary.mode === 'deadline'` 时在阶段名之后插入角标 span。
-- **看板详情头**（`1734`）：把模式并入同一行，`[类型, 阶段, 模式].join(' · ')`，仅在 deadline 时出现第三段。
+- **会话 chip**：`TaskChip` 的 body 片段在阶段名之后插入 `<ModeBadge>`。
+- **看板详情头**：`KanbanDetails` 头部的「类型 · 阶段」行插入 `<ModeBadge>`（review R4 修正了原先把它错标为浮层当前任务卡的说法）。
+- **看板行**：行内阶段名之后插入 `<ModeBadge>`。
+- 浮层当前任务卡（`taskTypeLabel · stageDisplayName · mode` 的只读行）把 `modeDeadline` 并进同一行文本。
 
 ### 7.3 视觉处方（受 web-ui 规范约束）
 
@@ -164,7 +177,10 @@ font-size:TB.T.xs; font-weight:600;
 
 ### 7.5 测试影响
 
-现有 `test/` 中**没有**对 i18n 键或 chip 渲染的断言（已全量检索 `phaseInProgress` / `workTypeFeat` / `taskSummaryOf`，无命中），故 UI 改动不牵动既有用例。新增断言只落在数据层：`taskSummaryOf` 与 `readTask` 的 `mode` 字段为 `null`（缺省）或 `'deadline'`（设定），且**永不为 `undefined`**。
+现有 `test/` 中**没有**对 i18n 键或 chip 渲染的断言（已全量检索 `phaseInProgress` / `workTypeFeat` / `taskSummaryOf`，无命中），故 UI 改动不牵动既有用例。新增的**自动化**断言只落在数据层：`taskSummaryOf` 与 `readTask` 的 `mode` 字段为 `null`（缺省）或 `'deadline'`（设定），且**永不为 `undefined`**。
+
+渲染层不做浏览器实测，改用两条**可 grep 判定**的机械检查（见 prd 验收第 7 条）：
+`grep -c "ModeBadge" lib/client.js` ≥ 4（定义 + 3 处渲染），且 `modeDeadline` 在 zh/en 两份 i18n 各出现 1 次。
 
 ## 8. 测试计划
 
@@ -175,9 +191,11 @@ font-size:TB.T.xs; font-weight:600;
 | 三轨道 × 全取值矩阵 | feat/issue 接受 quick/standard/deadline，拒绝 fastforward；refactor 接受 standard/fastforward/deadline，拒绝 quick；错误文案含轨道允许集 |
 | deadline 创建（feat） | `status='in_progress'`、`work.stage='impl'`、`work.mode='deadline'`、`execution_lane='deadline'` |
 | deadline 创建（issue / refactor） | stage 分别为 `fix` / `apply` |
-| deadline + 显式规划型 stage | 被第 465 行拒绝 |
+| deadline + 显式规划型 stage | 被 `validateCreateArgs` 的 status↔stage 耦合校验拒绝 |
 | 中途升格 | 原 `planning/prd` 任务 `update({mode:'deadline'})` → `status=in_progress`、`work.stage='impl'` |
-| 已完成任务改 mode | 被拒 |
+| 已完成任务改 mode | 被拒（completed 锁） |
+| 已完成任务同值重申 mode（R1/R3 回归） | `ok:true` 但 `status` 仍为 `completed`、`work.stage` 不被抬升 |
+| deadline + 显式 `status=planning`（R2） | 创建与更新两路都被拒，且磁盘内容不变 |
 | 门禁回归 | deadline 任务 `steps` 含 pending 时 `update({status:'completed'})` 返回 `[trellis/steps_incomplete]`；含 `verification:'human'` 未签时返回 `[trellis/steps_unverified]` |
 | 面包屑 | `buildBreadcrumbMessage({mode:'deadline',…})` 文本含 `mode=deadline` 与提示行；`mode` 缺省时与现状逐字一致 |
 | 摘要字段（Web 数据层） | `taskSummaryOf` / `readTask` 的 `mode` 缺省为 `null`、deadline 时为 `'deadline'`，且**永不为 `undefined`**（lossless JSON） |
@@ -196,14 +214,27 @@ font-size:TB.T.xs; font-weight:600;
 
 - 不新增 `work.type` 轨道、不新增 `status`、不新增产物文件名；
 - 不做「deadline 自动降级/超时」；
-- 不允许 `mode='deadline'` 配规划型 stage（不做「带只读窗的 deadline」这种混合态）；
-- 不改 Web UI（§7）。
+- 不允许 `mode='deadline'` 配规划型 stage 或 `status=planning`（不做「带只读窗的 deadline」这种混合态，见 §5.2 第 3 条）；
+- 不改 Web UI **布局结构**（新增节点仅限既有槽位内的一枚中性角标，见 §7）。
 
 **回滚**：`mode` 只是 `task.json` 的字符串字段，读取路径不校验取值，旧版本插件读到 `deadline` 不会崩，只会当成未知 lane、按 `stage` 正常推进。因此回滚只需 revert 代码提交；已产生的 deadline 任务无需迁移。
 
 ## 决策确认（2026-12-08 用户决议）
 
+> 记法说明：本表用 **Q** 前缀，避免与 `review.md` 的发现编号 **R** 撞车。
+
 | # | 议题 | 决议 |
 |---|---|---|
-| R1 | Web 徽标做不做 | **做**：按 §7 打通「数据字段 + 中性描边角标」，遵循 v2 视觉约束（无彩色、无空胶囊） |
-| R2 | 已完成任务能否变更 mode | **禁止**：`status='completed'` 时 mode 只读（§5.1） |
+| Q1 | Web 徽标做不做 | **做**：按 §7 打通「数据字段 + 中性描边角标」，遵循 v2 视觉约束（无彩色、无空胶囊） |
+| Q2 | 已完成任务能否变更 mode | **禁止**：`status='completed'` 时 mode 只读（§5.2 第 2 条） |
+
+## 评审修复记录（review.md 第一轮）
+
+| 发现 | 处置 |
+|---|---|
+| **R1（blocking）** 已完成且本来就是 deadline 的任务，同值重申 mode 会把 `status` 静默改回 `in_progress` | 已修：status 默认加 `taskJson.status !== 'completed'` 守卫；新增回归用例「re-asserting an ALREADY-deadline mode」 |
+| R2 `mode=deadline` + 显式 `status=planning` 被接受，形成「面包屑说先做、工具面只读」的反态 | 已修：创建与更新两路都拒绝该组合，文案「不能与 status=planning 组合」；新增用例「deadline and planning can never be combined」 |
+| R3 抬升分支把已完成任务的 stage 改写成 `impl`；显式 `status=planning` 产生 `planning/impl` 反态 | 已修：抬升条件加 `mergedStatus !== 'completed'`；`planning` 组合由 R2 的拒绝挡住 |
+| R4 徽标只落在会话 chip 与浮层卡片，真正的看板详情头与看板行未渲染 | 已修：`KanbanDetails` 头部与看板行各加一处 `ModeBadge` |
+| R5 四处模式表遗留（feat skill description、work-types 路由表、feat/design 模板注释、start skill 的 status 说明） | 已修，并同步 `.trellis/templates/` 的项目级副本与 `refactor-design.md` 注释 |
+| S1-1 / S1-2 / S1-3 / S1-4 / S1-5 / S2-1 / S3-1 / S4-1 | 已修：错误文案与 `modeError` 对齐；§5 按「纯形态校验 vs 轨道判定」重写；§7 改用符号定位并纠正对象；行号引用改为符号；删掉自相矛盾的「？」；验收标准改为可 grep 判定；Non-goals 不再声称「不改 Web UI」 |

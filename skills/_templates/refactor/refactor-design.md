@@ -1,7 +1,7 @@
 # Refactor Design
 
 status: draft   # draft | approved
-mode: standard   # standard | fastforward
+mode: standard   # standard | fastforward | deadline
 
 ## 行为等价声明
 本重构 **不改变** 外部可观察行为（UI 结果、协议、缓存语义、错误语义）。若会改变 → 转 feat/issue。

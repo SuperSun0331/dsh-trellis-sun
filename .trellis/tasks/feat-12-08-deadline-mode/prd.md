@@ -38,8 +38,9 @@ Trellis 现有三种执行模式（`work.mode` / `work.execution_lane`）：`qui
 - [ ] `dsh_trellis_sun_task_update({ mode: 'deadline' })` 能把既有 planning 任务切到 deadline 并同步 `execution_lane`。
 - [ ] 分轨道白名单：feat/issue 接受 `quick | standard | deadline`；refactor 接受 `standard | fastforward | deadline`；越轨道取值返回错误，错误文案指明该轨道允许的模式。
 - [ ] 门禁回归：deadline 任务在 `steps` 未全部 `completed` 或验证未通过时，`status=completed` 与归档仍被拒绝（`[trellis/steps_incomplete]` / `[trellis/steps_unverified]`）。
-- [ ] 面包屑在 deadline 相位输出与普通 `in_progress` 可区分的提示行；Web 徽标显示 `deadline`。
-- [ ] 单元测试覆盖：三轨道创建、模式切换、相位推导、工具面裁剪、门禁拒绝五个方面。
+- [ ] 面包屑在 `mode='deadline'` 时 header 含 `mode=deadline` 且正文含「check 与归档门禁未放松」提示行；`mode` 缺省时输出与改动前**逐字一致**。
+- [ ] Web 可见性（可机械判定，不做浏览器实测）：`grep -c "ModeBadge" lib/client.js` ≥ 4（1 处定义 + 会话 chip / 看板详情头 / 看板行等渲染处），且 `grep -c "modeDeadline" lib/client.js` = 4（zh/en 各 1 个键定义 + 各 1 处取用）；非 deadline 任务不渲染该节点。
+- [ ] 单元测试覆盖：三轨道创建、模式切换、混合态拒绝、相位推导、工具面裁剪、门禁拒绝、completed 锁与 R1/R3 回归。
 
 ## 约束与风险
 
@@ -53,7 +54,7 @@ Trellis 现有三种执行模式（`work.mode` / `work.execution_lane`）：`qui
 
 | 位置 | 关系 |
 |---|---|
-| `lib/task.js:380` `:447` `:764` `:925` | 模式白名单、`execution_lane` 同步、`status`/`stage` 强耦合校验 |
+| `lib/task.js` `validateCreateArgs` / `validateUpdateArgs` / `updateTaskRecord` / `buildTaskJson` | 模式白名单（`MODE_BY_TRACK`）、`execution_lane` 同步、`status`/`stage` 强耦合校验（基线 `:905`）、deadline 升格与 completed 锁 |
 | `lib/state.js:66-99` | `stagePhase` / `phaseForTask` 相位推导 |
 | `lib/readonly.js:53` | `PLANNING_TRIM` 工具面裁剪 |
 | `lib/breadcrumb.js` / `lib/state.js:101` | 面包屑回退文案 |

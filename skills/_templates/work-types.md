@@ -102,7 +102,7 @@ Trellis 核心三类工作流。
 
 | 用户意图 | 入口 skill | 说明 | slug 前缀建议 |
 |----------|------------|------|----------------|
-| 新功能 / 功能改造 | `dsh-trellis-sun-feat` | 按 quick/standard 推进 prd→design→impl→review→check | `feat-<mm-dd>-...` |
+| 新功能 / 功能改造 | `dsh-trellis-sun-feat` | 按 quick/standard/deadline 推进 prd→design→impl→review→check | `feat-<mm-dd>-...` |
 | Bug / 异常 / 回归 | `dsh-trellis-sun-issue` | 推进 report→analyze→fix→fix-note；反复调试时配合 `dsh-trellis-sun-break-loop` | `issue-<mm-dd>-...` |
 | 行为等价重构 / 拆分 / 优化 | `dsh-trellis-sun-refactor` | 推进 scan→design→apply；行为变更转 feat/issue | `refactor-<mm-dd>-...` |
 | 会话开工 / 恢复上下文 | 原生 Trellis（Active Task） | `dsh_trellis_sun_state` / `dsh-trellis-sun-continue` | — |

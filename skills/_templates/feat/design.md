@@ -1,7 +1,7 @@
 # Feature Design
 
 status: draft   # draft | approved
-execution_lane: standard   # quick | standard
+execution_lane: standard   # quick | standard | deadline
 
 ## 目标与非目标
 ### 目标（Goals）

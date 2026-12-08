@@ -184,6 +184,62 @@ test('a completed task keeps its mode read-only', async () => {
     assert.match(res.error, /已完成任务的 mode 只读/)
     // Re-writing the SAME mode is not a change and stays allowed.
     assert.equal((await updateTaskRecord(mockFs(), root, { slug, mode: 'standard' }, {})).ok, true)
+
+    // R1/R3 regression: re-asserting an ALREADY-deadline mode must not resurrect
+    // the task into in_progress nor rewrite its display stage (review R1/R3).
+    const deadlineSlug = 'feat-12-08-locked-deadline'
+    writeTask(root, deadlineSlug, {
+      title: 'Finished urgent work',
+      status: 'completed',
+      work: { type: 'feat', mode: 'deadline', stage: 'prd', execution_lane: 'deadline' },
+    })
+    const reassert = await updateTaskRecord(
+      mockFs(),
+      root,
+      { slug: deadlineSlug, mode: 'deadline', title: 'Finished urgent work (retitled)' },
+      {},
+    )
+    assert.equal(reassert.ok, true, reassert.error)
+    const after = readTaskJson(root, deadlineSlug)
+    assert.equal(after.status, 'completed', 'status must stay completed')
+    assert.equal(after.work.stage, 'prd', 'a completed task stage is never promoted')
+    assert.equal(after.title, 'Finished urgent work (retitled)')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('deadline and planning can never be combined (no mixed state)', async () => {
+  // create path
+  const created = validateCreateArgs({
+    workType: 'feat',
+    title: 'Mixed',
+    mode: 'deadline',
+    status: 'planning',
+  })
+  assert.equal(created.ok, false)
+  assert.match(created.error, /不能与 status=planning 组合/)
+
+  // update path: an explicit status=planning is refused even while upgrading
+  const root = mkdtempSync(path.join(tmpdir(), 'trellis-deadline-mixed-'))
+  try {
+    const slug = 'feat-12-08-mixed'
+    writeTask(root, slug, {
+      title: 'Mixed',
+      status: 'planning',
+      work: { type: 'feat', mode: 'standard', stage: 'prd' },
+    })
+    const res = await updateTaskRecord(
+      mockFs(),
+      root,
+      { slug, mode: 'deadline', status: 'planning' },
+      {},
+    )
+    assert.equal(res.ok, false)
+    assert.match(res.error, /不能与 status=planning 组合/)
+    const unchanged = readTaskJson(root, slug)
+    assert.equal(unchanged.status, 'planning')
+    assert.equal(unchanged.work.mode, 'standard')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
