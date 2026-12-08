@@ -1,6 +1,6 @@
 {
   "title": "新增 deadline 执行模式：先做 → 迭代提交 → 最后测试与归档",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "standard",
