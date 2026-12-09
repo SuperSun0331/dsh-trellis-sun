@@ -1,0 +1,11 @@
+{
+  "title": "修正仓库元数据与文档中的旧 owner 引用",
+  "status": "completed",
+  "work": {
+    "type": "issue",
+    "mode": "standard",
+    "stage": "fix-note",
+    "execution_lane": "standard"
+  },
+  "description": "仓库已由 supersun3757 更名为 SuperSun0331，但 package.json 的 repository.url、README/README_EN 的 git clone 命令、FORK.md 的仓库链接仍指向旧 owner。需区分「活文档/元数据」（应改）与「日期化归档记录」（应保留），并按此边界修复。"
+}
