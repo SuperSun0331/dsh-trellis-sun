@@ -56,7 +56,7 @@
 确保环境 Node.js ≥ 20。本分支通过 git 分发、**不发布到 npm**，因此用本地/克隆目录安装：
 
 ```sh
-git clone https://github.com/supersun3757/dsh-trellis-sun
+git clone https://github.com/SuperSun0331/dsh-trellis-sun
 dsh plugin --profile web add link:<克隆目录绝对路径>
 ```
 

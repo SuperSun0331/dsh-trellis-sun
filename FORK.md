@@ -1,7 +1,7 @@
 # sun-Trellis — 与上游的差异
 
 - **上游**：`@banana-peeljj12/dsh-trellis` v0.5.1（[1264459640/dsh-trellis](https://github.com/1264459640/dsh-trellis)）
-- **本仓库**：`dsh-trellis-sun`（[supersun3757/dsh-trellis-sun](https://github.com/supersun3757/dsh-trellis-sun)）
+- **本仓库**：`dsh-trellis-sun`（[SuperSun0331/dsh-trellis-sun](https://github.com/SuperSun0331/dsh-trellis-sun)）
 
 取 banana 为主线的原因：它是按 DSH 原生机制（loader 条目、pre-step 钩子、`configForms`、`dsh-skill-filesystem`）重写的一版，对现版本 DSH 的对接面最完整；上游 0.2.0-rc.2 的基线需要抬到 0.2.2-rc.5。
 
@@ -51,7 +51,7 @@ dispatch 参数，而是被裸调用。`test/doc-config-route.test.js` 里的 6 
 | 内置技能（15） | `trellis-start` … `trellis-refactor` | `dsh-trellis-sun-start` … `dsh-trellis-sun-refactor` |
 | 内置工具（7） | `trellis_state`、`trellis_task_create` 等 | `dsh_trellis_sun_state`、`dsh_trellis_sun_task_create` 等 |
 | CLI | `trellis-install` | `dsh-trellis-sun-install` |
-| 仓库 | `1264459640/dsh-trellis` | `supersun3757/dsh-trellis-sun` |
+| 仓库 | `1264459640/dsh-trellis` | `SuperSun0331/dsh-trellis-sun` |
 
 **技能前缀不只是换个名字**：`lib/skills.js` 的 `ensureProjectSkills` 在版本变化时会
 **覆盖**它负责的技能目录。上游用 `trellis-*` 命名，一旦项目里已经有真正的 Trellis

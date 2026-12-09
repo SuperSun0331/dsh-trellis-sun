@@ -56,7 +56,7 @@ In complex, multi-turn AI coding workflows, typical pain points include:
 Ensure Node.js ≥ 20 is installed. This fork ships through git and is **not published to npm**, so install it from a clone:
 
 ```sh
-git clone https://github.com/supersun3757/dsh-trellis-sun
+git clone https://github.com/SuperSun0331/dsh-trellis-sun
 dsh plugin --profile web add link:<absolute path of the clone>
 ```
 
