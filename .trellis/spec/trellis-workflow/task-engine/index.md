@@ -153,6 +153,12 @@
       停在旧版本，只能靠 `--reseed` 手工补）。
     - 回归锚点：`test/resolve.test.js` 的 8 条接缝契约（父根在前仍返回子根、列表位置无关、同名兄弟
       不误配、归一化、`subtree=false`、空输入）。
+    - **未登记时必须有信号，但归属不变**（issue-12-10-nested-root-hint 沉淀）：pre-step 仅当 `cwd`
+      严格位于解析根之下、且 `cwd/.trellis` 由 `ctx.fs` 探测为真时，`console.warn` 一条并往面包屑追加
+      一行（含 cwd、当前归属根与"加进 allowlist"的指引）；去重由 `lib/resolve.js` 的
+      `createNestedRootHinter()` 负责（每个 cwd 只提示一次，`seen` 有上限）。提示**不得**改变解析结果或
+      触发自动登记——静默改归属正是 #7 修的 bug，自动发现属 #10 的设计范围。
+      回归锚点：`test/nested-root-hint.test.js` 的 9 条（GitHub #9）。
 
 ## 已知坑（防复发）
 

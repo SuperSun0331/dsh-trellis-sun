@@ -18,6 +18,7 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 
 - **项目根解析取「最深登记根」**：`matchAllowlist` 改为返回能覆盖 cwd 的**最深**登记根（等长时取先声明者），不再"按配置顺序返回首个前缀命中"。此前父根排在嵌套项目前面时会**静默接管**会话（读到父项目的 `.trellis`、技能也播种到父根），工作树下的 `app`/`Collection` 也因此永远拿不到技能副本，只能靠 `--reseed` 手工补（[#7](https://github.com/SuperSun0331/dsh-trellis-sun/issues/7)）。
 - **白名单登记要求写进文档**：README 的安装步骤与 `allowlist` 配置项说明补"嵌套子项目必须各自登记一条，否则归到父根"，修复主工作树有 `app` 条目、三个工作树里没有的不对称。
+- **漏登记嵌套根时给出诊断**：`cwd` 自带 `.trellis` 却未登记在 `allowlist` 时，插件不再静默把会话归给父根——pre-step 记一条 `console.warn` 并在面包屑追加一行，写明 cwd、当前归属根以及"把它加进 `dsh-trellis-sun.allowlist`"的指引。**同一个 cwd 只提示一次**，且**不改变归属**（自动登记是 [#10](https://github.com/SuperSun0331/dsh-trellis-sun/issues/10) 的范围，见 [#9](https://github.com/SuperSun0331/dsh-trellis-sun/issues/9)）。
 
 ## 维护
 
@@ -29,6 +30,7 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 
 - **Deepest registered root wins**: `matchAllowlist` now returns the deepest configured root that covers the session cwd (ties keep the first declaration) instead of the first prefix hit. Ordering the allowlist is no longer a correctness requirement; before this, a parent root listed above a nested project silently owned the session and provisioning wrote the parent's tree.
 - **Nested roots must be registered**: README and the profile allowlist comments now state explicitly that a nested sub-project needs its own entry, otherwise the parent root wins.
+- **Unregistered nested roots are diagnosed**: when a cwd carries its own `.trellis` but has no allowlist entry, the plugin no longer silently hands the session to an ancestor root — the per-turn pre-step logs a `console.warn` and appends one breadcrumb line naming the cwd, the root that currently owns the session and the fix (register it in `dsh-trellis-sun.allowlist`). The hint fires **once per cwd** and **never changes ownership** (auto-registration is [#10](https://github.com/SuperSun0331/dsh-trellis-sun/issues/10); see [#9](https://github.com/SuperSun0331/dsh-trellis-sun/issues/9)).
 
 ## Chores
 
