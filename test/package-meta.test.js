@@ -95,3 +95,35 @@ test('every live disclosure file still references the repository', () => {
   const missing = LIVE_FILES.filter((file) => !referenced.has(file))
   assert.deepEqual(missing, [], 'a live file lost its repository self-reference (dropped clone command / link?)')
 })
+
+/**
+ * Release bookkeeping: `package.json` and the changelog must agree on the CURRENT
+ * version, and that version must be the newest entry.
+ *
+ * Provenance: v1.1.2 / v1.2.0 / v1.3.0 shipped with a changelog entry and a bumped
+ * version but no tag, so the Releases page had a hole between v1.1.3 and v1.3.1
+ * (backfilled 2026-12-10). This test cannot see tags — CI checks out shallow and
+ * has no tag refs — but it does catch the two drifts that precede a missing release:
+ * a version bumped without folding the `## 未发布` section, and a changelog folded
+ * without bumping the version.
+ */
+test('package version and changelog agree, and the newest entry is the current version', () => {
+  const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version
+  assert.match(version, /^\d+\.\d+\.\d+$/, `package.json version is not semver: ${version}`)
+
+  const headings = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    .split('\n')
+    .filter((line) => /^## v\d+\.\d+\.\d+/.test(line))
+    .map((line) => line.trim())
+
+  assert.ok(headings.length > 0, 'CHANGELOG.md has no `## vX.Y.Z` entry at all')
+  assert.ok(
+    headings.some((heading) => heading.startsWith(`## v${version}`)),
+    `package.json says ${version} but CHANGELOG.md has no "## v${version}" entry (fold the "## 未发布（Unreleased）" section before releasing)`,
+  )
+  assert.ok(
+    headings[0].startsWith(`## v${version} `) || headings[0] === `## v${version}`,
+    `the newest CHANGELOG entry is "${headings[0]}" but package.json says ${version} — bump the version, or fold the unreleased section`,
+  )
+})
+
