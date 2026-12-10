@@ -1,10 +1,10 @@
 {
   "title": "漏登记嵌套项目根时补一条诊断提示（console.warn + 面包屑，每 cwd 一次）",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "issue",
     "mode": "quick",
-    "stage": "fix",
+    "stage": "fix-note",
     "execution_lane": "quick"
   },
   "description": "GitHub #9：cwd 自带 `.trellis/` 却未登记进 allowlist 时，现在完全静默——会话归到祖先根、读到父项目的任务与规范。本任务补一条诊断：纯函数判定 + 每个 cwd 只提示一次（console.warn + 面包屑一行），只提示不改归属。同时覆盖 #7 留下的「残留债务 1」。",
