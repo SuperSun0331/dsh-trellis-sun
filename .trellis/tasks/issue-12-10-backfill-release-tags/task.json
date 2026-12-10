@@ -1,10 +1,10 @@
 {
   "title": "补齐 v1.1.2 / v1.2.0 / v1.3.0 的 tag 与 Release，并加版本一致性守卫",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "issue",
     "mode": "quick",
-    "stage": "fix",
+    "stage": "fix-note",
     "execution_lane": "quick"
   },
   "description": "发版流程漏了三版：CHANGELOG 与 package.json 里 v1.1.2 / v1.2.0 / v1.3.0 都已定稿，但仓库只有 v1.0.0/v1.1.0/v1.1.1/v1.1.3/v1.3.1 五个 tag，Releases 页面因此在 1.1.3 与 1.3.1 之间断档。本任务在各自正确提交上补齐这三个 tag 与 Release，恢复 v1.3.1 为 Latest，并补一条「package.json 版本必须有对应 CHANGELOG 段」的守卫测试防复发。",
