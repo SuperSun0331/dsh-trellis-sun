@@ -4,7 +4,7 @@
   "work": {
     "type": "feat",
     "mode": "quick",
-    "stage": "impl",
+    "stage": "check",
     "execution_lane": "quick"
   },
   "description": "GitHub #10：allowlist 是手工枚举的外置配置——新根不会被发现、配置不可移植（仓库外无版本控制）、条目会腐烂（当前 28 条里 2 条指向已不存在目录）且无任何校验。本任务做 A（校验与诊断）+ B（一处可见的自愈入口：给出现成可粘贴的登记片段）+ 迁移文档；明确不做 C（自动发现/静默改归属），理由写进 prd。",
@@ -25,7 +25,7 @@
     {
       "id": "s2",
       "title": "实现：条目审计 + 登记片段",
-      "status": "pending",
+      "status": "completed",
       "acceptance": [
         "lib/resolve.js 新增纯函数 auditAllowlist(allowlist, probe)，返回 missing / notTrellis 两组",
         "挂载时与 dsh_trellis_sun_state 均能报告失效条目（不阻塞启动、不抛错）",
@@ -39,7 +39,7 @@
     {
       "id": "s3",
       "title": "单测与全量回归",
-      "status": "pending",
+      "status": "completed",
       "acceptance": [
         "单元测试覆盖 missing / notTrellis / 全健康 / 空列表 / 重复与尾斜杠归一化",
         "npm test 全绿（≥398）"
@@ -52,7 +52,7 @@
     {
       "id": "s4",
       "title": "文档：迁移与提示",
-      "status": "pending",
+      "status": "completed",
       "acceptance": [
         "README.md 与 README_EN.md 补「新机如何恢复 allowlist」与失效条目提示（顺带补齐 #7 只在中文 README 写过的嵌套登记段）",
         "CHANGELOG 未发布段中英双语条目"
@@ -65,12 +65,15 @@
     {
       "id": "s5",
       "title": "review + 提交推送 + 关 issue",
-      "status": "pending",
+      "status": "completed",
       "acceptance": [
         "独立子代理审查 diff 并出 review.md（证据型，blocking 为零）",
         "提交并推送，GitHub #10 贴证据并关闭，任务归档"
       ],
-      "verification": "ai"
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "独立子代理 reviewer-audit 出结论（blocking 1 / major 4 / minor 8），blocking 与 major 全部修复并逐条变异验证转红，修复后 npm test 419/419；review.md 已落盘；提交 ce2f120 + 1f3616d 已推送（4a97cb8..1f3616d）；GitHub #10 已贴证据并关闭（2026-12-10T05:22:03Z）。"
     }
   ]
 }

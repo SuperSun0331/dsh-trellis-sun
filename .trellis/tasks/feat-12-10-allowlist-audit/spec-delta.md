@@ -1,5 +1,11 @@
 # Spec Delta — allowlist 审计（GitHub #10）
 
+> **合并记录（finish）**：增量 1 与增量 2 已合并进
+> `.trellis/spec/trellis-workflow/task-engine/index.md` 的约定 11（尾两条 bullet），随提交 `ce2f120`
+> 落盘；合并时按 review 结论把"仅 missing 才 warn"改成"`missing` 与 `untracked` 各汇总一条"，
+> 并补上"尾分隔符必须规范化"这条红线（#10 review 的 blocking）。本文件中仍保留**合并前**的增量原文，
+> 差异以规范文件为准。
+
 本任务对常驻 spec 的增量。目标文件：`.trellis/spec/trellis-workflow/task-engine/index.md`（约定 11）。
 
 ## 增量 1（约定 11，新增一段）
