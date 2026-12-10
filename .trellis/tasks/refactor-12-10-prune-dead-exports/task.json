@@ -1,10 +1,10 @@
 {
   "title": "清理 lib/resolve.js 的两个死导出（candidateProjectRoots / sessionKeyFromPath）",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "refactor",
     "mode": "fastforward",
-    "stage": "apply",
+    "stage": "done",
     "execution_lane": "fastforward"
   },
   "description": "GitHub #8：删除零调用的 candidateProjectRoots（输出形状与 normalizePath 不兼容、盘符根分支不可达、JSDoc 有幽灵参数 allowDriveRoot）与 sessionKeyFromPath（现网直接按文件路径判定会话指针，无需反解 key）。行为等价清理，不改任何可观察行为。",
