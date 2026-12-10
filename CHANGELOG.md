@@ -12,6 +12,60 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 
 ---
 
+## v1.3.0 — 2026-12-10
+
+给三条轨道补一个「紧急模式」：**deadline 只砍规划门禁，不砍验收门禁**。同时收口上一次「技能文本改了、版本号没抬」造成的漂移——本机 20 个引用项目的技能副本随本版重播到 1.3.0，此后「版本 = 内容」可以自证。
+
+## 功能
+
+- **deadline 执行模式**：`task.json.work.mode` 新增 `deadline`（feat / issue / refactor 三条轨道均可）。创建即落在可写阶段——feat → `impl`、issue → `fix`、refactor → `apply`，`status=in_progress`；prd / design / report / scan 改为**事后补写**，记录「做了什么、为什么急、放弃了什么、遗留什么」。`review` / `check` / 步骤验证 / 归档门禁**零降级**，不得以「任务紧急」为由跳过 check 或放宽步骤验证。
+- **模式按轨道声明，单一真源**：`lib/task.js` 的 `MODE_BY_TRACK` / `modesFor` / `modeError` 一处给出「轨道 → 模式集合」；创建路径直接查表，更新路径先做纯形态校验、读盘后再按轨道复核。错误文案由该表生成并注明轨道——顺带修掉全局白名单把 `refactor` 的 `fastforward` 永久挡掉的旧问题。
+- **相位与徽标同步**：`breadcrumb` / `board` / `state` / `client` 识别 deadline 的可写阶段，deadline 任务不再在 Web 端被显示成规划中；`system-prompt` 的只读指令与工具面裁剪沿用 `stagePhase` 派生，**不新增相位旁路**。
+
+## 文档
+
+- `skills/_templates/work-types.md`：模式表补 deadline 行与红线，阶段表、路由表同步更新，通用约定补一条「起跑即可写、规划事后补」。
+- `dsh-trellis-sun-feat` / `-issue` / `-refactor` / `-start` 四个 `SKILL.md`：写明 deadline 的起跑阶段、事后补产物的要求，以及「验收门禁不放松」的边界。
+- `_templates/feat/design.md`、`_templates/refactor/refactor-design.md`：标注 deadline 下的填写要求。
+- 两份 README 与 `FORK.md`：升级说明补「抬版本号后由 `ensureProjectSkills` 覆写」这条路径，与 `--reseed` 并列。
+
+## 升级说明
+
+- 项目内技能副本按 `.agents/skills/.trellis-version` 判定：**版本号相同即整体跳过**。这是本版把版本号从 1.2.0 抬到 1.3.0 的直接原因——只改技能文本而不抬版本，会让已播种项目永远停在旧副本，且没有任何信号。
+- 抬版本后，已播种项目在下一次会话自动进入覆写分支；也可以显式执行 `node scripts/install.mjs --reseed --project <项目根>`。
+- 本机 20 个引用项目已重播到 1.3.0：18 个现代项目 force 重播；`C:\work\Code\TOOLS\SunHandEye` 与 `SunSimulator` 从旧插件的 `trellis-*` 命名迁移到 `dsh-trellis-sun-*`。
+
+## 测试
+
+- 新增 `test/task-mode.test.js`（25 条）：按轨道放行 / 拒绝模式、deadline 创建即 `impl`、拒绝「deadline + planning」的状态漂移、错误文案含轨道名、看板与摘要不把 mode 写成 `undefined`。356 → **381** 全过。
+
+---
+
+The three tracks gain an emergency mode: **deadline cuts the planning gate, never the acceptance gates**. This release also closes the drift left by the previous round — skill text changed while the version did not — by re-provisioning the skill copies of all 20 projects on this machine to 1.3.0, so "version = content" becomes self-evident again.
+
+## Features
+
+- **Deadline execution mode**: `task.json.work.mode` accepts `deadline` on all three tracks. A deadline task starts already writable — feat → `impl`, issue → `fix`, refactor → `apply`, with `status=in_progress` — and the planning artifacts (prd / design / report / scan) are written **afterwards**, recording what was done, why it was urgent, what was given up and what was left over. `review` / `check` / step verification / archive gates are **not relaxed**; "the task is urgent" is never a reason to skip the check or water down step verification.
+- **Modes declared per track, one source of truth**: `MODE_BY_TRACK` / `modesFor` / `modeError` in `lib/task.js` hold the track-to-modes table. The create path consults it directly; the update path validates shape first and re-checks against the track after reading `task.json`. Error messages are generated from that table and name the track — which also fixes the old global whitelist that made `refactor`'s `fastforward` unreachable.
+- **Phase and badge follow**: `breadcrumb` / `board` / `state` / `client` recognise the writable deadline stage, so a deadline task is no longer rendered as planning in the Web UI. The read-only instruction and the tool-surface trim still derive from `stagePhase`; **no new phase bypass**.
+
+## Docs
+
+- `skills/_templates/work-types.md`: a deadline row plus its red line in the mode table, matching updates to the stage and routing tables, and a new general convention for "start writable, plan afterwards".
+- Four skill files (`dsh-trellis-sun-feat` / `-issue` / `-refactor` / `-start`) state the starting stage, the after-the-fact artifacts and the "acceptance gates stay" boundary.
+- `_templates/feat/design.md` and `_templates/refactor/refactor-design.md` mark what a deadline task must still fill in.
+- Both READMEs and `FORK.md` document the "bump the version and let `ensureProjectSkills` overwrite" path next to `--reseed`.
+
+## Upgrade Notes
+
+- Project skill copies are gated by `.agents/skills/.trellis-version`: **an unchanged version skips the whole copy**. That is exactly why this release moves the version from 1.2.0 to 1.3.0 — editing skill text without bumping the version leaves every seeded project on the old copy with no signal at all.
+- After the bump, seeded projects take the overwrite branch on their next session; alternatively run `node scripts/install.mjs --reseed --project <root>`.
+- All 20 referencing projects on this machine are now on 1.3.0: 18 modern ones force-reseeded, and `SunHandEye` / `SunSimulator` migrated from the old plugin's `trellis-*` naming to `dsh-trellis-sun-*`.
+
+## Tests
+
+- New `test/task-mode.test.js` (25 cases): per-track mode acceptance and rejection, deadline creating directly in `impl`, rejection of the "deadline + planning" state drift, track names in error messages, and board/summary never serialising `mode` as `undefined`. 356 → **381**, all green.
+
 ## v1.2.0 — 2026-11-27
 
 补上文档审查这条一直空着的通道，并按仓库已有的 code review 节奏把它拆成两级：**小审随任务、大审随版本冻结**。本版不新增任务产物名、不动产物白名单、不改任何既有门禁的语义——小审的结论落进现有阶段产物的一节，大审的结论不卡任何东西。
