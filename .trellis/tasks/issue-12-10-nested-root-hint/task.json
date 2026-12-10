@@ -1,0 +1,66 @@
+{
+  "title": "漏登记嵌套项目根时补一条诊断提示（console.warn + 面包屑，每 cwd 一次）",
+  "status": "in_progress",
+  "work": {
+    "type": "issue",
+    "mode": "quick",
+    "stage": "fix",
+    "execution_lane": "quick"
+  },
+  "description": "GitHub #9：cwd 自带 `.trellis/` 却未登记进 allowlist 时，现在完全静默——会话归到祖先根、读到父项目的任务与规范。本任务补一条诊断：纯函数判定 + 每个 cwd 只提示一次（console.warn + 面包屑一行），只提示不改归属。同时覆盖 #7 留下的「残留债务 1」。",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "report：现象、根因与边界",
+      "status": "completed",
+      "acceptance": [
+        "report.md 含现象（cwd 自带 .trellis 却归到祖先根）、#7 那 6 根的真实证据、以及「为何不能在 resolve.js 里直接 stat」的边界说明"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "report.md 已写入（3809 字节）：现象、#7 六根证据、根因（pre-step 从不反问 cwd 自身是否项目）、边界（lib/resolve.js:7-9 纯函数契约禁 stat）、范围外（不改归属/不做祖先链遍历）。根因一眼确定，按 issue 轨准入跳过 analyze。"
+    },
+    {
+      "id": "s2",
+      "title": "实现诊断：纯函数判定 + pre-step 接线",
+      "status": "completed",
+      "acceptance": [
+        "lib/resolve.js 新增 createNestedRootHinter()（无 fs 依赖，纯路径 + 注入的 ownsNestedRoot 布尔）",
+        "pre-step 在 cwd !== root 且 cwd 在白名单根之下时用 ctx.fs 探测 cwd/.trellis，命中则 console.warn + 面包屑追加一行，不抛错",
+        "同一 cwd 只提示一次（后续静默）"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "lib/resolve.js 新增 createNestedRootHinter（无 fs 依赖、不抛错）；lib/index.js 新增 hasOwnTrellis + pre-step 诊断块（仅在严格祖先时探测，console.warn + 面包屑追加，整块 try/catch）；node --check 两个文件均 exit 0；同一 cwd 去重在闭包 Set 内。"
+    },
+    {
+      "id": "s3",
+      "title": "单测与全量回归",
+      "status": "completed",
+      "acceptance": [
+        "test/nested-root-hint.test.js 覆盖：exact、无 .trellis 子目录、自带 .trellis、同 cwd 第二次、不同 cwd、同名兄弟前缀、空输入",
+        "npm test 全绿（≥389）"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "test/nested-root-hint.test.js 9 条全绿；npm test 398/398（389+9）；变异验证：删掉 seen 去重后 once-only 用例转红（not ok 4，8 pass/1 fail），从备份复原后 SHA256 一致、9/9 回绿。"
+    },
+    {
+      "id": "s4",
+      "title": "规范/CHANGELOG 记录与收尾",
+      "status": "completed",
+      "acceptance": [
+        "task-engine 规范约定 11 补一句：未登记时提示一次、归属不变",
+        "CHANGELOG 未发布段补中英双语条目",
+        "提交推送，GitHub #9 贴证据并关闭，任务归档"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "task-engine 约定 11 已补「未登记时必须有信号、归属不变」+ 回归锚点；CHANGELOG 未发布段zh/en 各一条；提交 a86010e 已推送（5001675..a86010e）；GitHub #9 已贴证据并关闭（closed_at 2026-12-10T04:55:55Z）；fix-note.md 已写（含变异验证与一次偶发红灯的如实记录）。"
+    }
+  ]
+}
