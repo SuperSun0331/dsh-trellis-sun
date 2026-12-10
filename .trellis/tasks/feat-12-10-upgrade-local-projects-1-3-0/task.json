@@ -4,10 +4,10 @@
   "work": {
     "type": "feat",
     "mode": "quick",
-    "stage": "impl",
+    "stage": "review",
     "execution_lane": "quick"
   },
-  "description": "把 12-08 的 deadline 模式（4 个 SKILL.md + 3 个 _templates 文件）随 v1.3.0 发布，force 重播到 18 个已带 dsh-trellis-sun 技能的项目，并把 C:/work 下 2 个仍用旧 trellis-* 命名的项目迁移到新技能名；每个仓库只提交 .agents/skills。",
+  "description": "已完成：v1.3.0 抬版 + CHANGELOG（381/381）、26 个技能副本根重播（diff=0/missing=0）、17 次提交（13 仓库/工作树，越界 0）。未闭：宿主 pid 29568 内存里 PACKAGE_VERSION=1.2.0，每轮 pre-step 会把 marker 回写成 1.2.0（内容不受影响）。重启桌面版后待办：① 26 根逐个 --reseed 并复核 marker=1.3.0；② 请 reviewer-130 出终审（R1/R8 应转 fixed/closed）；③ 更新 review.md、提交、归档。",
   "steps": [
     {
       "id": "s1",
