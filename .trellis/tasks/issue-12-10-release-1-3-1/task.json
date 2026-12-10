@@ -1,10 +1,10 @@
 {
   "title": "发版 v1.3.1：折叠 CHANGELOG「未发布」、抬版本、打 tag、重播 26 个技能副本根",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "issue",
     "mode": "quick",
-    "stage": "fix",
+    "stage": "fix-note",
     "execution_lane": "quick"
   },
   "description": "GitHub #11：补丁级修复（#7/#8/#9/#10）全部落在 CHANGELOG 的「未发布」段，package.json 仍是 1.3.0。本任务把版本抬到 1.3.1、折叠未发布条目、本地验证 extract-changelog，然后打 tag 让 release.yml 生成 Release，最后把本机 26 个有效根的技能副本重播到新版本。",
