@@ -1,6 +1,6 @@
 {
   "title": "修复 matchAllowlist 顺序依赖与工作树嵌套根漏播种（GitHub #7）",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "issue",
     "mode": "quick",
