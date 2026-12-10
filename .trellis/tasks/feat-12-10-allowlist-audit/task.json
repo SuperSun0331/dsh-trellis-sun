@@ -1,6 +1,6 @@
 {
   "title": "allowlist 条目审计与可移植性（失效条目可见 + 一处登记入口，不做自动发现）",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "quick",
