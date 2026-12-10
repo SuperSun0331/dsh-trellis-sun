@@ -12,6 +12,20 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 
 ---
 
+## 未发布（Unreleased）
+
+## 修复
+
+- **项目根解析取「最深登记根」**：`matchAllowlist` 改为返回能覆盖 cwd 的**最深**登记根（等长时取先声明者），不再"按配置顺序返回首个前缀命中"。此前父根排在嵌套项目前面时会**静默接管**会话（读到父项目的 `.trellis`、技能也播种到父根），工作树下的 `app`/`Collection` 也因此永远拿不到技能副本，只能靠 `--reseed` 手工补（[#7](https://github.com/SuperSun0331/dsh-trellis-sun/issues/7)）。
+- **白名单登记要求写进文档**：README 的安装步骤与 `allowlist` 配置项说明补"嵌套子项目必须各自登记一条，否则归到父根"，修复主工作树有 `app` 条目、三个工作树里没有的不对称。
+
+---
+
+## Fixed
+
+- **Deepest registered root wins**: `matchAllowlist` now returns the deepest configured root that covers the session cwd (ties keep the first declaration) instead of the first prefix hit. Ordering the allowlist is no longer a correctness requirement; before this, a parent root listed above a nested project silently owned the session and provisioning wrote the parent's tree.
+- **Nested roots must be registered**: README and the profile allowlist comments now state explicitly that a nested sub-project needs its own entry, otherwise the parent root wins.
+
 ## v1.3.0 — 2026-12-10
 
 给三条轨道补一个「紧急模式」：**deadline 只砍规划门禁，不砍验收门禁**。同时收口上一次「技能文本改了、版本号没抬」造成的漂移——本机 20 个引用项目的技能副本随本版重播到 1.3.0，此后「版本 = 内容」可以自证。

@@ -103,6 +103,10 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 2. 在 **白名单项目 (allowlist)** 中添加需要启用该工作流的项目根目录绝对路径——既可手动输入，
    也可点击 **浏览…** 按钮弹出系统文件夹选择器直接选取，保存后即时生效。
 
+> **嵌套项目要各自登记**：一个会话归属于**能覆盖它的最深登记根**（最长前缀匹配，与列表顺序无关，
+> 见 [#7](https://github.com/SuperSun0331/dsh-trellis-sun/issues/7)）。因此 `<root>/app` 这类子项目若
+> 不单独登记，会话就会被父根接管（读到父项目的 `.trellis`、技能也播种到父根）。
+
 > **提示**：若希望在方案定稿前限制模型修改源码，可在该详情页同时开启 **规划期只读保护 (enforceReadonlyPlanning)** 开关。
 
 ### 3. 开始使用
@@ -268,7 +272,7 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 
 | 配置项 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `allowlist` | `string[]` | `[]` | **生效白名单**：允许插件接入的项目根目录绝对路径列表。为空时不介入任何项目 |
+| `allowlist` | `string[]` | `[]` | **生效白名单**：允许插件接入的项目根目录绝对路径列表。会话 cwd 归属于**覆盖它的最深登记根**（与列表顺序无关）；未登记的嵌套子项目会归到父根。为空时不介入任何项目 |
 | `enforceReadonlyPlanning` | `boolean` | `false` | **规划期只读保护**：开启后，方案定稿前在运行时移除代码修改工具 |
 | `injectSpecIndex` | `boolean` | `true` | **注入项目文档**：项目配置 `.trellis/doc.json` 时注入 `files` 列出的文档**正文**（上限由下面的注入预算控制，超出部分截断并标注路径）；未配置时兼容扫描 `.trellis/spec/` 只注入索引 |
 | `docFileBudgetKB` | `number` | `8` | **单文件注入预算（KB）**：单个文档正文最多注入多少 KB，硬顶 128KB；项目可在 `.trellis/doc.json` 的 `budgets.fileKB` 逐项目覆盖 |

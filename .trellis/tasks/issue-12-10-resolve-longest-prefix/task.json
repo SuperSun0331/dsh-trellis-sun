@@ -1,0 +1,71 @@
+{
+  "title": "修复 matchAllowlist 顺序依赖与工作树嵌套根漏播种（GitHub #7）",
+  "status": "in_progress",
+  "work": {
+    "type": "issue",
+    "mode": "quick",
+    "stage": "fix-note",
+    "execution_lane": "quick"
+  },
+  "description": "GitHub #7。matchAllowlist（lib/resolve.js:59-76）按列表顺序返回首个前缀命中，导致 (a) 配置顺序正确性隐式依赖、放错位置静默读到父项目的 .trellis；(b) 3 个工作树下的 6 个 {app,Collection} 嵌套根无 allowlist 条目 ⇒ 永远不自动播种。目标：改成最长前缀匹配 + 单测 + 补 6 条 allowlist + 同步配置注释与 README。",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "写 report.md 固化现象与证据",
+      "status": "completed",
+      "acceptance": [
+        "report.md 含现象、稳定复现步骤、期望与实际表现、日志/行号证据",
+        "证据包含 lib/resolve.js:59-76 与 cordis.patch.yml:236-266 的引用，以及 6 个嵌套根实测落后的事实"
+      ],
+      "verification": "ai",
+      "verify": true,
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "report.md 已写：现象（两类）、复现（单命令 + 逐字红色输出）、期望 vs 实际表、影响面（13 处调用点）、证据（lib/resolve.js:59-76、cordis.patch.yml:236-267、归档 review.md R9/R11）。"
+    },
+    {
+      "id": "s2",
+      "title": "建立跑红复现（进入 fix 前置条件）",
+      "status": "completed",
+      "acceptance": [
+        "存在一条单命令跑红的复现（node --test 单测或 node -e 脚本），修复前必定失败",
+        "命令与红色输出逐字记入产物"
+      ],
+      "verification": "ai",
+      "verify": true,
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "`node --test test/resolve.test.js` 修复前 # tests 8 / # pass 4 / # fail 4 / exit 1，四条失败均为顺序依赖用例；逐字输出记入 report.md。"
+    },
+    {
+      "id": "s3",
+      "title": "最小改动修复根因并跑绿",
+      "status": "completed",
+      "acceptance": [
+        "matchAllowlist 改为最长前缀匹配，严格祖先/相等语义与归一化行为不变，等长时按列表顺序 tie-break",
+        "新增单测覆盖：父根在前子根在后仍返回子根、等长重复取先出现者、Windows 大小写/分隔符归一化",
+        "npm test 全绿（381+ 新增用例）",
+        "补 6 条 allowlist 条目并删除 cordis.patch.yml 的顺序约束注释，README 同步"
+      ],
+      "verification": "ai",
+      "verify": true,
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "lib/resolve.js 改为最长匹配（等长先声明）；test/resolve.test.js 8/8 绿；npm test 389/389；cordis.patch.yml 22→28 条（yaml 解析通过、0 重复），10 例模拟 ALL PASS（含 6 个新条目与 2 反例）；README + 配置注释已改成顺序无关口径。"
+    },
+    {
+      "id": "s4",
+      "title": "写 fix-note.md 并做文档小审",
+      "status": "completed",
+      "acceptance": [
+        "fix-note.md 记录改动文件清单、验证证据（跑红→跑绿的命令与输出）、残留债务",
+        "文档小审 S1–S4 结论追加在 fix-note.md，S1/S2/S3 无未处理命中"
+      ],
+      "verification": "ai",
+      "verify": true,
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "fix-note.md 已写：根因、改动清单（含仓库外配置不入提交）、跳过 analyze 理由、四条验证证据、生效条件（需重启）、四项残留债务、文档小审 S1–S4 全部无未处理命中。"
+    }
+  ]
+}
