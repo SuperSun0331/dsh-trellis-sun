@@ -19,12 +19,20 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 - **项目根解析取「最深登记根」**：`matchAllowlist` 改为返回能覆盖 cwd 的**最深**登记根（等长时取先声明者），不再"按配置顺序返回首个前缀命中"。此前父根排在嵌套项目前面时会**静默接管**会话（读到父项目的 `.trellis`、技能也播种到父根），工作树下的 `app`/`Collection` 也因此永远拿不到技能副本，只能靠 `--reseed` 手工补（[#7](https://github.com/SuperSun0331/dsh-trellis-sun/issues/7)）。
 - **白名单登记要求写进文档**：README 的安装步骤与 `allowlist` 配置项说明补"嵌套子项目必须各自登记一条，否则归到父根"，修复主工作树有 `app` 条目、三个工作树里没有的不对称。
 
+## 维护
+
+- **移除两个未使用的内部导出**：`lib/resolve.js` 的 `candidateProjectRoots` 与 `sessionKeyFromPath` 一并删除。前者输出形状与 `normalizePath` 不兼容（对 `C:/Code/x` 产出 `/C:/Code/x`，多一个前导斜杠），盘符根分支不可达，JSDoc 还文档化了一个不存在的 `allowDriveRoot` 参数；后者对应的会话指针现在由 `lib/task.js` 直接按文件路径判定。二者全仓零调用点、未进 `package.json` 的 `exports`，属**行为等价清理**，不改任何可观察行为（[#8](https://github.com/SuperSun0331/dsh-trellis-sun/issues/8)）。
+
 ---
 
 ## Fixed
 
 - **Deepest registered root wins**: `matchAllowlist` now returns the deepest configured root that covers the session cwd (ties keep the first declaration) instead of the first prefix hit. Ordering the allowlist is no longer a correctness requirement; before this, a parent root listed above a nested project silently owned the session and provisioning wrote the parent's tree.
 - **Nested roots must be registered**: README and the profile allowlist comments now state explicitly that a nested sub-project needs its own entry, otherwise the parent root wins.
+
+## Chores
+
+- **Two unused internal exports removed**: `candidateProjectRoots` and `sessionKeyFromPath` are gone from `lib/resolve.js`. The former never produced paths compatible with `normalizePath` (`C:/Code/x` came back as `/C:/Code/x`, with a spurious leading slash), its drive-root branch was unreachable, and its JSDoc documented an `allowDriveRoot` parameter that never existed; the latter is obsolete because session pointers are now handled by direct file paths in `lib/task.js`. Both had zero call sites and were absent from `package.json`'s `exports`, so this is **behaviour-equivalent cleanup** ([#8](https://github.com/SuperSun0331/dsh-trellis-sun/issues/8)).
 
 ## v1.3.0 — 2026-12-10
 
