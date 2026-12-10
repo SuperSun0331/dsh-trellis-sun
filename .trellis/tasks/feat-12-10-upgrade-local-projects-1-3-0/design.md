@@ -58,8 +58,8 @@ git -C <root> commit -m "chore(trellis): sync dsh-trellis-sun skills to v1.3.0" 
 
 ## 6. 宿主版本常量：marker 无法在本会话内稳定交付（审查 R1 + R8）
 
-`lib/skills.js:23-34` 在**模块导入期**读取 `package.json` 得到 `PACKAGE_VERSION`；当前宿主
-（pid 29568，启动于 2026-12-09 10:43）内存值为 `1.2.0`。`lib/index.js:1440` 在**每个 pre-step**
+`lib/skills.js:23-34` 在**模块导入期**读取 `package.json` 得到 `PACKAGE_VERSION`；重启前的宿主
+（pid 29568，2026-12-09 10:43 启动，**已退出**）内存值为 `1.2.0`。`lib/index.js:1440` 在**每个 pre-step**
 都调用 `ensureProjectSkills`（`grep` 无 per-root memo，`:1429` 注释里的
 "once per project root" 与实现不符），于是：
 
@@ -68,19 +68,35 @@ git -C <root> commit -m "chore(trellis): sync dsh-trellis-sun skills to v1.3.0" 
 - 实测：09:52 重播成 1.3.0 → 09:56:02 本仓库首个 pre-step 整树改回 1.2.0。
 
 **因此"收尾前重播一次，交付时 marker=1.3.0"这个说法不成立**（第一轮草稿写的，已作废）。
-正确处置：**重启宿主 → 再重播一次**，此后 marker 才稳定为 1.3.0。本任务交付时的真实状态是
-「内容 26/26 = 1.3.0，marker 24–25/26 = 1.3.0 且会随会话继续回退」，必须在报告里原样写出。
+正确处置：**重启宿主 → 再重播一次**，此后 marker 才稳定为 1.3.0。重启前的真实状态是
+「内容 26/26 = 1.3.0，marker 25/26 = 1.3.0 且会随会话继续回退」。
+
+### 6.1 重启后复验（2026-12-10，闭环 R1 + R8）
+
+| 项 | 证据 |
+|---|---|
+| 旧宿主已退出 | pid 29568 不在进程列表；现存 `DeepSeek Harness` 进程最早启动于 2026-12-10 **10:25:07**（晚于 09:51:59 的抬版时刻）；`11:06:32` 的 pid 31956 是后起辅助进程，不是重启时刻 |
+| 新宿主常量 = 1.3.0 | junction `%DSH_HOME%\profiles\desktop\node_modules\dsh-trellis-sun → C:\Code\projects\dsh-trellis-sun`，其 `package.json.version = 1.3.0`；**行为证据（决定性）**：重启后本轮会话的 step-1 pre-step（`lib/meta.js:46` `injectStep` 默认 1；`lib/index.js:1416/1420/1423` 三道门——allowlist 命中本仓、step=1、`skipKeywords` 不命中——全部放行）确实执行了 `ensureProjectSkills`，结果**零写入**：30 个文件 mtime 仍为 `11:08:58.176`、marker 仍 `1.3.0`。若常量仍是 `1.2.0`，必复刻 09:55:59 那次整树回写 |
+| 26 根重播 | 逐个 `node scripts/install.mjs --reseed --project <root>`，退出码全 0；写入是 **11:08:50→:58 的 CLI 串行爬行**（顺序与清单逐一吻合），本仓库 `.agents/skills` 落在 11:08:58 |
+| 终局扫描 | `diff=0`、`missing=0`、`extra=95`（与 §5 基线一致）、marker **26/26 = 1.3.0** |
+| 回归 | `npm test` → `# tests 381 / # pass 381 / # fail 0` |
+
+结论：**marker 已可稳定交付**（新旧宿主版本常量一致 ⇒ pre-step 走「同版本」分支不再改写）。
+R1、R8 的事实侧闭环；`prd.md` AC5 由「仅重启后成立」改为「重启后成立（已复验）」。
+剩余缺口是 R9（6 个 worktree 嵌套根不在 allowlist；补条目只是顺序敏感的缓解，根治需改 `lib/resolve.js`
+为最长前缀匹配），不在本任务范围。
 
 ## 7. 嵌套 6 根不在 allowlist（审查 R9）
 
 `cordis.patch.yml` 里有 `QC-Trio/app`、`QC-Trio/Collection`、`QC-Trio/tools/SunSimulator`，
-**没有** `${worktree}/app`、`${worktree}/Collection`。`matchAllowlist` 首个前缀命中即返回 ⇒
-会话在 `…/collection-1.0/app` 时 root 解析为工作树根。双向后果：
+**没有** `${worktree}/app`、`${worktree}/Collection`。`matchAllowlist`（`lib/resolve.js:59-73`）按列表顺序
+返回**首个**前缀命中 ⇒ 会话在 `…/collection-1.0/app` 时 root 解析为工作树根。双向后果：
 
-- 这 6 根**不会被旧宿主回写**（mtime 停在 10:08）；
+- 这 6 根**不会被旧宿主回写**（重播前 mtime 停在 10:08，未被旧宿主触碰）；
 - 但**未来抬版本也永远不会自动到达它们**，只能靠显式 `--reseed`。
 
-处置：本任务手动重播 + 提交已使它们同步；是否把 6 条加进 allowlist 属配置决策，留给用户（不在本任务范围）。
+处置：本任务手动重播 + 提交已使它们同步。补 allowlist 条目**可行但脆弱**（嵌套条目必须排在父根之前
+才生效，正确性依赖列表顺序）；根治需把匹配改为**最长前缀**，属后续任务。
 
 ## 8. 回滚
 

@@ -7,7 +7,7 @@
     "stage": "review",
     "execution_lane": "quick"
   },
-  "description": "已完成：v1.3.0 抬版 + CHANGELOG（381/381）、26 个技能副本根重播（diff=0/missing=0）、17 次提交（13 仓库/工作树，越界 0）。未闭：宿主 pid 29568 内存里 PACKAGE_VERSION=1.2.0，每轮 pre-step 会把 marker 回写成 1.2.0（内容不受影响）。重启桌面版后待办：① 26 根逐个 --reseed 并复核 marker=1.3.0；② 请 reviewer-130 出终审（R1/R8 应转 fixed/closed）；③ 更新 review.md、提交、归档。",
+  "description": "已完成：v1.3.0 抬版 + CHANGELOG（381/381）、26 个技能副本根重播（diff=0/missing=0/extra=95）、17 次提交（13 仓库/工作树，越界 0）、宿主重启后复验 marker 26/26=1.3.0（R1/R8 闭环）。剩余非阻塞：R9（6 个 worktree 嵌套根不在 allowlist，需改 matchAllowlist 最长前缀匹配 + 补条目，属后续任务）。",
   "steps": [
     {
       "id": "s1",
@@ -70,14 +70,28 @@
       "title": "全量复核与报告",
       "status": "completed",
       "acceptance": [
-        "20 个根目录逐文件哈希比对全部等于包内版本",
+        "26 个根目录逐文件哈希比对全部等于包内版本",
         "报告含逐仓库 before/after 表与提交哈希",
         "`git status` 在本仓库 clean，任务产物完整"
       ],
       "verification": "ai",
       "verified": true,
       "verifiedBy": "ai",
-      "verificationNotes": "26 根终局扫描：diff=0、missing=0；marker 25/26=1.3.0（本仓库 1.2.0，被旧宿主 pre-step 回写，见 design §6，非漏做）；extra=95（B 组旧目录 + sunsim-customize）；17 次提交越界文件 0；旧 trellis-* 与 .trellis/tasks 未动。"
+      "verificationNotes": "26 根终局扫描：diff=0、missing=0、extra=95（B 组旧目录 + sunsim-customize）；marker 26/26=1.3.0（2026-12-10 宿主重启后复验，见 design §6.1）；17 次提交越界文件 0；旧 trellis-* 与 .trellis/tasks 未动。"
+    },
+    {
+      "id": "s6",
+      "title": "重启宿主后复验并闭环 R1/R8",
+      "status": "completed",
+      "acceptance": [
+        "新宿主进程读到的 PACKAGE_VERSION 为 1.3.0（旧 pid 29568 已退出）",
+        "26 根逐个 `--reseed` 退出码 0，marker 全部读作 1.3.0",
+        "逐文件哈希比对 diff=0、missing=0，`npm test` 381/381 通过"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "2026-12-10 10:25 重启桌面版（旧 pid 29568 已退出）；宿主常量=1.3.0 由行为证据确认——重启后 step-1 pre-step 执行 ensureProjectSkills 却零写入（30 文件 mtime 停在 11:08:58.176、marker 仍 1.3.0），若仍为 1.2.0 必复刻 09:55:59 的整树回写；26 根逐个 --reseed 退出码全 0；终局 diff=0、missing=0、extra=95、marker 26/26=1.3.0；npm test 381/381。"
     }
   ]
 }
