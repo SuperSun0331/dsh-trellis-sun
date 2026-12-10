@@ -1,55 +1,41 @@
-# Design — v1.3.0 发布与 20 个项目技能副本重播
+# Design — v1.3.0 发布与 26 个技能副本根重播
 
 quick 轨道，极简设计：复用既有 `--reseed`（`scripts/install.mjs` → `ensureProjectSkills(force:true)`），
-不新增代码路径。
+不新增代码路径。第二轮审查后修正两处不可行声明（R8）与一处 allowlist 事实（R9）。
 
-## 1. 执行顺序（为什么先版本后重播）
+## 1. 执行顺序
 
 ```
 ① 改 package.json 1.2.0 → 1.3.0  +  CHANGELOG 条目
-② npm test（356 基线）
+② npm test（381 基线）
 ③ 提交本仓库（版本/日志/任务产物）
-④ 对 A 组的 18 根逐个 --reseed --project
-⑤ 对 B 组的 2 根：查引用 → 播种 → 迁移/保留旧目录
+④ 对 A 组根逐个 --reseed --project（含 6 个嵌套根）
+⑤ 对 B 组的 2 根：查引用 → 播种 → 旧目录按引用保留
 ⑥ 逐根 verify（哈希 + marker）
-⑦ 逐仓库提交 .agents/skills
-⑧ 全量复核 + 报告
+⑦ 逐仓库提交 .agents/skills（含嵌套路径）
+⑧ 全量复核 + 写入 review.md 复核节
 ```
 
 **先抬版本**的原因：`--reseed` 写入的 marker 取 `PACKAGE_VERSION`（`lib/skills.js` 读 `package.json`，
-进程内缓存于导入时）。若先重播再抬版本，marker 会写成旧的 `1.2.0`，等于把今天这个"内容≠版本"的
-缺陷原样复制 20 份；顺序颠倒就会得到一个再也说不清的中间态。
-
-**②③ 放在 ④ 之前**：重播会读到包内 `skills/**`，本任务不改技能文本，理论上顺序无关；但把仓库侧
-改动先落定（提交），能让 20 个项目的副本对应一个确定的 commit，报告里可引用该 commit 作为来源。
+进程内缓存于导入时）。若先重播再抬版本，marker 会写成旧的 `1.2.0`。
 
 ## 2. A 组：force 重播
 
 命令：`node scripts/install.mjs --reseed --project "<root>"`
 
-语义（已核）：`force=true` ⇒ 16 个 `SKILL_DIRS` 全量覆写、`_templates` 全量覆写、marker 写
-`1.3.0`、顺手修剪 `DEPRECATED_PROJECT_TEMPLATES`（本机当前 0 命中，dry-run 已确认"清理：（无）"）。
-
-幂等性：内容相同的文件被重写但字节不变 ⇒ git 只看到那 7 个真实差异文件。重复执行结果一致。
-
-失败处理：逐根检查退出码；非 0 即停，记录并保留其余根未处理（不做"跳过继续"，避免半套状态）。
+语义：`force=true` ⇒ 16 个 `SKILL_DIRS` 全量覆写、`_templates` 全量覆写、marker 写 `1.3.0`、
+修剪废弃模板（本机 0 命中）。内容相同的文件被重写但字节不变 ⇒ git 只看到
+**7 个内容文件 + 1 个 marker = 8 条路径**。
 
 ## 3. B 组：旧命名迁移
 
-现状（已核）：`SunHandEye` / `SunSimulator` 的 `.agents/skills` 只有 12 个 `trellis-*` 目录，
-没有 `dsh-trellis-sun-*`，marker 缺失或非 1.3.0。`SunSimulator` 另有自有技能 `sunsim-customize`。
-
-步骤：
-
-1. **查引用**：在 `<root>` 下 grep `trellis-` 命中范围限定 `AGENTS.md`、`CLAUDE.md`、`.trellis/**`、
-   `docs/**`、`README*`；命中即视为"仍被引用"。
-2. **播种**：`node scripts/install.mjs --reseed --project "<root>"`（`existing` 集合里没有新 id ⇒
-   走 copied 分支，16 个目录全量新增）。
-3. **旧目录处置**：
-   - 无引用 ⇒ `git rm -r --cached` 不需要，直接删目录后随提交记录删除（有 git 历史可回滚）；
-   - 有引用 ⇒ 保留，在 `report.md` 逐条写明被谁引用（文件:行），并把"改引用"作为遗留项交还用户
-     —— 本任务不改业务文档。
-4. **自证**：`sunsim-customize` 等非本插件目录的哈希前后一致。
+1. **查引用**：范围 `AGENTS.md`、`CLAUDE.md`、`README*`、`.trellis/**`（排除 `tasks/archive/**`）、`.codex/**`。
+   实测两仓均有活引用：`.trellis/workflow.md` 多行 `Load trellis-*`、
+   `.codex/skills/trellis-requirement-intake/SKILL.md:159`、`.codex/hooks.json:16` 的 matcher。
+   `.trellis/.template-hashes.json` 是**旧安装器的清单**，只记录哈希、不引用技能名，**不计作引用点**。
+2. **播种**：`--reseed --project "<root>"`（`existing` 无新 id ⇒ 走 copied 分支，16 个目录全量新增）。
+3. **旧目录处置**：有活引用 ⇒ **保留**，在 `review.md` 逐条记录；真正清理需先改引用（不在本任务范围）。
+4. **自证**：旧 12 个目录与 `sunsim-customize` 哈希前后一致。
 
 ## 4. 提交策略
 
@@ -58,27 +44,52 @@ git -C <root> add -- .agents/skills
 git -C <root> commit -m "chore(trellis): sync dsh-trellis-sun skills to v1.3.0" -- .agents/skills
 ```
 
-- 只 stage 目标路径，`commit -- <路径>` 二次限定，确保同类未 stage 的脏改动不进入提交。
-- 未跟踪且未被忽略的 `.agents/skills`（如 Music-Center）：`git add` 会把 17 个目录作为新增入库，
-  属于用户选择"只提交 .agents/skills"的直接结果，报告中单独标注"新增入库"。
-- 被 `.gitignore` 覆盖的（flow-launcher-workflow、alpha-sim、本仓库）：`git add` 无声失败，跳过提交，
-  报告中标注"ignored"。
-- 无 upstream 的仓库：只本地提交，不 push（用户未选推送）。
+- **嵌套根必须显式列路径**：QC-Trio 仓根的 `-- .agents/skills` 覆盖不到 `app/.agents/skills`、
+  `Collection/.agents/skills`、`tools/SunSimulator/.agents/skills`（审查 R2 的实际漏检点）；
+  工作树内同理（`app/`、`Collection/` 两个嵌套根）。
+- 复查须用 `git status --porcelain | Where-Object { $_ -match '\.agents' }` 兜底，不能只看仓根路径。
+- Music-Center **不是 git 仓库**，只落盘不提交；flow-launcher-workflow、alpha-sim、本仓库的 `.agents`
+  被 gitignore，无改动可提交；无 upstream 的仓库只本地提交，不 push。
 
-## 5. 验证脚本（一次性，不落库）
+## 5. 验证
 
-逐根计算 `skills/**` 的 `相对路径 + SHA256` 集合，与包内集合比对，输出 `diff/missing/extra` 三个计数；
-marker 读文件。全 20 根 `diff=0, missing=0, extra=0, marker=1.3.0` 才算 AC4/AC5 过。
+逐根计算 `skills/**` 的「相对路径 + SHA256」集合与包内比对，输出 `diff/missing/extra`。
+判据：**diff=0 且 missing=0**；`extra` 允许存在（B 组 12 个旧目录 + 自有技能，实测 extra=95）。
 
-## 6. 回滚
+## 6. 宿主版本常量：marker 无法在本会话内稳定交付（审查 R1 + R8）
+
+`lib/skills.js:23-34` 在**模块导入期**读取 `package.json` 得到 `PACKAGE_VERSION`；当前宿主
+（pid 29568，启动于 2026-12-09 10:43）内存值为 `1.2.0`。`lib/index.js:1440` 在**每个 pre-step**
+都调用 `ensureProjectSkills`（`grep` 无 per-root memo，`:1429` 注释里的
+"once per project root" 与实现不符），于是：
+
+- marker=1.3.0 的根 ⇒ `isUpgrade = (1.3.0 !== 1.2.0) = true` ⇒ `lib/skills.js:240` 把**内存版本**
+  写回 marker ⇒ 变成 `1.2.0`（技能正文从磁盘读取，内容仍是 1.3.0，故 diff=0）；
+- 实测：09:52 重播成 1.3.0 → 09:56:02 本仓库首个 pre-step 整树改回 1.2.0。
+
+**因此"收尾前重播一次，交付时 marker=1.3.0"这个说法不成立**（第一轮草稿写的，已作废）。
+正确处置：**重启宿主 → 再重播一次**，此后 marker 才稳定为 1.3.0。本任务交付时的真实状态是
+「内容 26/26 = 1.3.0，marker 24–25/26 = 1.3.0 且会随会话继续回退」，必须在报告里原样写出。
+
+## 7. 嵌套 6 根不在 allowlist（审查 R9）
+
+`cordis.patch.yml` 里有 `QC-Trio/app`、`QC-Trio/Collection`、`QC-Trio/tools/SunSimulator`，
+**没有** `${worktree}/app`、`${worktree}/Collection`。`matchAllowlist` 首个前缀命中即返回 ⇒
+会话在 `…/collection-1.0/app` 时 root 解析为工作树根。双向后果：
+
+- 这 6 根**不会被旧宿主回写**（mtime 停在 10:08）；
+- 但**未来抬版本也永远不会自动到达它们**，只能靠显式 `--reseed`。
+
+处置：本任务手动重播 + 提交已使它们同步；是否把 6 条加进 allowlist 属配置决策，留给用户（不在本任务范围）。
+
+## 8. 回滚
 
 | 对象 | 回滚 |
 |---|---|
-| 本仓库版本/日志 | `git revert <commit>` |
+| 本仓库版本/日志 | `git revert a09b2d9` |
 | 各项目 `.agents/skills` | `git checkout -- .agents/skills`（已提交则 `git revert`） |
-| B 组删除的旧目录 | 该仓库的同一次提交反向恢复 |
 
-## 7. 涉及模块与边界
+## 9. 涉及模块与边界
 
 只碰三类资产：包元数据（`package.json` / `CHANGELOG.md`）、各项目 `.agents/skills/**`、
 本仓库任务产物。**不进入** `lib/**`、`skills/**` 文本、任何 `.trellis/tasks/**`、任何 `src/**`。
