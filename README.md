@@ -108,6 +108,16 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 > 不单独登记，会话就会被父根接管（读到父项目的 `.trellis`、技能也播种到父根）。漏登记时插件会在该会话
 > 提示一次（`console.warn` + 面包屑一行，**不改变归属**），照着提示把它加进白名单即可归位。
 
+> **配置在仓库外，记得迁移**：`allowlist` 只存在于 `<DSH_HOME>/profiles/desktop/cordis.patch.yml`，
+> 不随仓库走。换机或重装时按原样抄一份——漏抄不会报错，只会静默不播种。
+
+> **失效条目与体检**：删掉的工作树、移动过的项目会留下死条目。调用 `dsh_trellis_sun_state` 的返回里带
+> `allowlist: { total, missing, untracked, suggestion }`：`missing` 是目录已不存在，`untracked` 是目录在
+> 但没有 `.trellis`；插件挂载时也会对这两类各打一条 `console.warn`（只警告，不阻塞启动、不自动清理）。
+> 若当前会话的 cwd 是个**未登记**的 Trellis 项目，`suggestion` 直接给出可粘贴的条目：
+> `      - 'C:/path/to/project'`（粘到 `allowlist:` 下、保持同一缩进）。插件**不会**替你写配置，也**不会**
+> 自动发现新根。
+
 > **提示**：若希望在方案定稿前限制模型修改源码，可在该详情页同时开启 **规划期只读保护 (enforceReadonlyPlanning)** 开关。
 
 ### 3. 开始使用

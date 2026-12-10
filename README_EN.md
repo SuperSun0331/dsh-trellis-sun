@@ -107,6 +107,12 @@ By default, the plugin will not intercept any unconfigured workspaces. Add your 
 1. Open the DSH Web UI, click the **Plugins** icon on the left sidebar, and click **dsh-trellis-sun** under the **Installed** tab to enter its detail page (the configuration form is rendered directly on the top-level plugin detail page, without needing to expand "Included Components");
 2. Under **Allowed Projects (allowlist)**, add the absolute path of your workspace root directory — either type it manually or click **Browse…** to pick a folder via the system folder picker, then click Save (hot-reloaded).
 
+> **Nested projects need their own entry**: a session belongs to the **deepest registered root** that covers it (longest-prefix match, independent of list order — see [#7](https://github.com/SuperSun0331/dsh-trellis-sun/issues/7)). A sub-project such as `<root>/app` that is not registered separately is owned by the parent root: it reads the parent's `.trellis` and provisions skills there. When such an entry is missing, the plugin says so once (one `console.warn` plus one breadcrumb line, **without changing ownership**).
+
+> **The list lives outside the repository — remember to migrate it**: `allowlist` only exists in `<DSH_HOME>/profiles/desktop/cordis.patch.yml` and is not version-controlled. When moving to another machine or reinstalling, copy it over by hand; a missing entry never reports anything, it simply provisions nothing.
+
+> **Dead entries and the audit**: deleted worktrees and moved projects leave stale entries behind. The `dsh_trellis_sun_state` tool reports `allowlist: { total, missing, untracked, suggestion }` — `missing` means the directory is gone, `untracked` means it exists without a `.trellis` directory. The plugin also warns once for each kind at mount (warn only: mounting is never blocked and nothing is cleaned up automatically). When the current cwd is an **unregistered** Trellis project, `suggestion` hands you a paste-ready entry — `      - 'C:/path/to/project'` — to append under `allowlist:` at the same indentation. The plugin **never** writes that config for you and **never** discovers new roots on its own.
+
 > **Note**: To prevent the model from editing source code prior to plan approval, enable **Enforce Read-Only Planning (`enforceReadonlyPlanning`)** on the same detail page.
 
 ### 3. Usage

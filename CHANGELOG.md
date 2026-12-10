@@ -14,6 +14,14 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 
 ## 未发布（Unreleased）
 
+## 功能
+
+- **allowlist 体检与登记片段**：`dsh_trellis_sun_state` 的返回新增 `allowlist: { total, missing, untracked, suggestion }`——`missing` 是目录已不存在的死条目，`untracked` 是目录存在但没有 `.trellis`；当前 cwd 若是**未登记**的 Trellis 项目，`suggestion` 直接给出可粘贴的配置片段（`      - 'C:/path'`）。插件挂载时对这两类各打一条 `console.warn`，只警告、不阻塞启动、不自动清理，也**不会**替你写配置或自动发现新根（[#10](https://github.com/SuperSun0331/dsh-trellis-sun/issues/10)）。
+
+## 文档
+
+- 两份 README 补「配置在仓库外，记得迁移」与「失效条目与体检」；补齐英文 README 一直缺失的嵌套项目登记说明。
+
 ## 修复
 
 - **项目根解析取「最深登记根」**：`matchAllowlist` 改为返回能覆盖 cwd 的**最深**登记根（等长时取先声明者），不再"按配置顺序返回首个前缀命中"。此前父根排在嵌套项目前面时会**静默接管**会话（读到父项目的 `.trellis`、技能也播种到父根），工作树下的 `app`/`Collection` 也因此永远拿不到技能副本，只能靠 `--reseed` 手工补（[#7](https://github.com/SuperSun0331/dsh-trellis-sun/issues/7)）。
@@ -25,6 +33,14 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 - **移除两个未使用的内部导出**：`lib/resolve.js` 的 `candidateProjectRoots` 与 `sessionKeyFromPath` 一并删除。前者输出形状与 `normalizePath` 不兼容（对 `C:/Code/x` 产出 `/C:/Code/x`，多一个前导斜杠），盘符根分支不可达，JSDoc 还文档化了一个不存在的 `allowDriveRoot` 参数；后者对应的会话指针现在由 `lib/task.js` 直接按文件路径判定。二者全仓零调用点、未进 `package.json` 的 `exports`，属**行为等价清理**，不改任何可观察行为（[#8](https://github.com/SuperSun0331/dsh-trellis-sun/issues/8)）。
 
 ---
+
+## Features
+
+- **Allowlist audit and a paste-ready entry**: `dsh_trellis_sun_state` now reports `allowlist: { total, missing, untracked, suggestion }` — `missing` are entries whose directory is gone, `untracked` are directories without a `.trellis`. When the current cwd is an **unregistered** Trellis project, `suggestion` hands over a paste-ready config line (`      - 'C:/path'`). The plugin warns once per kind at mount: warn only — mounting is never blocked, nothing is cleaned up automatically, and it never writes your config or discovers roots on its own ([#10](https://github.com/SuperSun0331/dsh-trellis-sun/issues/10)).
+
+## Docs
+
+- Both READMEs document "the list lives outside the repository — remember to migrate it" and the audit; the English README gains the nested-project registration paragraph it had been missing.
 
 ## Fixed
 

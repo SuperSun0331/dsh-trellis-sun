@@ -136,6 +136,17 @@ export interface TrellisState {
   slugExpected: string | null
   /** Human-readable reason when invalid, else null. */
   slugReason: string | null
+  /** Allowlist health: dead entries, entries without `.trellis`, and a paste-ready entry for an unregistered cwd. */
+  allowlist: {
+    /** Number of distinct configured roots. */
+    total: number
+    /** Entries whose directory no longer exists. */
+    missing: string[]
+    /** Entries whose directory exists but carries no `.trellis`. */
+    untracked: string[]
+    /** A paste-ready YAML line (`      - 'C:/path'`) for the profile patch file, else null. */
+    suggestion: string | null
+  }
 }
 
 /** Shape returned by the `dsh_trellis_sun_task_create` tool. */

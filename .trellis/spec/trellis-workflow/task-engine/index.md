@@ -159,6 +159,17 @@
       `createNestedRootHinter()` 负责（每个 cwd 只提示一次，`seen` 有上限）。提示**不得**改变解析结果或
       触发自动登记——静默改归属正是 #7 修的 bug，自动发现属 #10 的设计范围。
       回归锚点：`test/nested-root-hint.test.js` 的 9 条（GitHub #9）。
+    - **allowlist 可以腐烂，必须有体检入口**（feat-12-10-allowlist-audit 沉淀）：配置是仓库外的手工列表，
+      条目会指向已删除的目录。`dsh_trellis_sun_state` 的 `allowlist` 字段必须报告 `missing`（目录不存在）、
+      `untracked`（目录存在但无 `.trellis`）与 `total`（**去重规范化后的**条目数，不是原始条数），并在当前
+      cwd 未被覆盖时给 `suggestion`（可粘贴的 `      - '<path>'` 片段，6 空格缩进；只给片段，**不替用户写配置**）。
+      挂载期只做一次体检，`missing` 与 `untracked` 各自汇总成一条 `console.warn`。
+      两条红线：① 体检失败（探测抛错/不可用）**不得**当作"目录不存在"，否则会诱导用户删掉有效条目；
+      ② 判定"未登记嵌套根"时 cwd 与 root 都必须用 `canonicalProjectRoot`（尾分隔符是同一个目录，
+      `C:/A/` 不是 `C:/A` 的子项目），否则工具会给已经拥有会话的根再要一条登记。回归锚点：
+      `test/allowlist-audit.test.js`（18 条）与 `test/mount.test.js` 末尾三条端到端审计用例。
+    - **不自动登记、不自动发现**：`suggestion` 只给片段，插件不写宿主配置；任何"自动纳入白名单"都要先有
+      独立设计（默认关闭 + 面包屑可区分登记根/临时根），否则会退回 #7 的"静默改归属"。
 
 ## 已知坑（防复发）
 
