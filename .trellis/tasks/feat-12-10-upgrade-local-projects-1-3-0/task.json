@@ -1,6 +1,6 @@
 {
   "title": "升级本机 20 个项目的 dsh-trellis-sun 技能副本到 v1.3.0",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "quick",
