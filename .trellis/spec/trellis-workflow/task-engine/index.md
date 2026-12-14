@@ -198,6 +198,14 @@
   而 `dsh-session` 的 lossless-JSON 校验（`snapshotJsonValue`）拒绝任何 `undefined`，
   直接抛 `session event "user/message" carries non-JSON-serializable data` 使本轮运行失败
   （证据：issue-09-05-breadcrumb-undefined；参考实现 `dsh-agent-instructions` 即用条件展开）。
+- **注入 `system-prompt` 的 section 必须自带有限数值 `order`**（DSH 0.3 起）：`AssembledSection.order`
+  已是必填项，且宿主**不补默认值**——`dsh-system-prompt` 的 `appendSection()` 无条件把
+  `order: section.order` 写进 `source.sections[]`，缺省即变成显式 `order: undefined`，再撞上同一条
+  lossless-JSON 校验，首轮抛 `session event "system/message" carries non-JSON-serializable data`。
+  只有 allowlist 命中的项目会触发（`system-prompt/assemble` 第一步按项目根过滤），所以症状是
+  "带 Trellis 的工作区报错、其他工作区正常"。新增任何注入点都要显式给 `order`，并补一条断言其
+  有限的回归测试——只断言 `name`/`text` 的测试抓不到这个回归（证据：`fix(assemble)` 那次，420 个
+  测试全绿却漏了它）。
 - 安全边界别只信"文件名/字符集"校验：路径穿越要结合 `path.relative` 强约束为直接子段。
 - 删除类操作（模板修剪、归档移动）用 `node:fs` 时必须以**硬编码相对路径 + 沙箱策略 fail-closed**
   双保险，绝不允许"扫描并删除用户内容"的宽松实现；`dsh-fs` 无 delete/move 原语是已知边界。
