@@ -251,6 +251,17 @@ test('appendReadonlyInstruction appends trellis:readonly for undecided and plann
   assert.equal(planningSkipped[planningSkipped.length - 1].text, readonlyInstructionFor('planning'))
 })
 
+// Same invariant as the spec index: DSH 0.3 requires AssembledSection.order and
+// the host writes `order: section.order` through to source.sections[], turning a
+// missing order into an explicit `undefined` that the lossless-JSON session
+// snapshot rejects. Assert the field is present and finite, not merely ignored.
+test('the injected read-only section carries a finite order and no undefined value', () => {
+  const section = appendReadonlyInstruction([{ name: 'persona', text: '...' }], 'planning', false).at(-1)
+  assert.equal(section.name, READONLY_SECTION)
+  assert.ok(Number.isFinite(section.order), 'read-only instruction needs a finite numeric order')
+  assert.ok(!Object.values(section).includes(undefined), 'no property may carry undefined')
+})
+
 test('appendReadonlyInstruction returns null for authorized / skipped / unknown phases', () => {
   const base = [{ name: 'persona', text: '...' }]
   assert.equal(appendReadonlyInstruction(base, 'no_task', true), null)

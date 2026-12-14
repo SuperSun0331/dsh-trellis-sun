@@ -274,6 +274,20 @@ test('SPEC_INDEX_SECTION is harness-safe and appendSpecInstruction appends once'
   assert.equal(twice.at(-1).text, 'V2')
 })
 
+// DSH 0.3 makes AssembledSection.order required and defaults nothing:
+// dsh-system-prompt's appendSection() writes `order: section.order` into
+// source.sections[] unconditionally, so an order-less section reaches
+// session.append('system/message') as an explicit `undefined`, which
+// dsh-session's lossless-JSON snapshot rejects ("carries non-JSON-serializable
+// data"). A missing order stayed invisible to this suite: name + text are the
+// only fields the other assertions look at.
+test('the injected spec section carries a finite order and no undefined value', () => {
+  const section = appendSpecInstruction([{ name: 'persona', text: 'p' }], 'INDEX TEXT').at(-1)
+  assert.equal(section.name, SPEC_INDEX_SECTION)
+  assert.ok(Number.isFinite(section.order), 'spec index needs a finite numeric order')
+  assert.ok(!Object.values(section).includes(undefined), 'no property may carry undefined')
+})
+
 test('appendSpecInstruction returns null when there is nothing to index', () => {
   assert.equal(appendSpecInstruction([], null), null)
   assert.equal(appendSpecInstruction([], undefined), null)
