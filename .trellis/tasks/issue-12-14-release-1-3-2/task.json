@@ -1,6 +1,6 @@
 {
   "title": "发版 v1.3.2：抬版本、折叠 CHANGELOG、打 tag v1.3.2、重播种技能副本",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "issue",
     "mode": "quick",
