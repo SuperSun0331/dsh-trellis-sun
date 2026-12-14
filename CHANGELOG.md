@@ -12,6 +12,38 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 
 ---
 
+## v1.3.2 — 2026-12-14
+
+面向 **DSH 0.3** 的兼容补丁：0.3 起 `AssembledSection.order` 变成必填项，且宿主**不再补默认值**，插件注入的两个 section 没带该字段，于是 `order: undefined` 一路写进 `SystemMessage.source.sections[]`，被会话的 lossless-JSON 校验拒掉——**带 Trellis 的项目在 0.3 上首轮就报错**。本版补上 `order`、把版本上界放宽到 `<0.4.0-0`，并给这两个注入点补了会真正转红的回归测试。**升级后每个已播种项目会在首轮会话重播技能副本**（版本号即内容指纹）。
+
+## 修复
+
+- **注入 section 补 `order`，修 DSH 0.3 下 `system/message` 无法序列化**：`lib/spec.js` 的 spec 索引（`order: 950`，落在 `FILE_REFERENCE` 900 与首个工具描述 `TOOL_BASH` 1000 之间）与 `lib/readonly.js` 的只读规划指令（`order: 500`，与 `PLAN_POLICY` 同档）现在都显式给 `order`。机制是 `dsh-system-prompt` 的 `appendSection()` 无条件把 `order: section.order` 写进 `source.sections[]`，缺省即变成**显式 `order: undefined`**，被 `dsh-session` 的 `snapshotJsonValue` 拒绝并抛 `session event "system/message" carries non-JSON-serializable data`。触发范围只限 allowlist 命中的项目（`system-prompt/assemble` 第一步就按项目根过滤），所以症状是"带 Trellis 的工作区新会话第一轮报错、其他工作区正常"；与 09-05 面包屑（`user/message`）是同一根因。
+
+## 兼容性
+
+- **版本上界放宽到 `<0.4.0-0`**：`engines.dsh` 与六个 `@deepseek-ai/dsh-*` peer 依赖的下界不变（`>=0.2.2-rc.5`），上界由 `<0.3.0-0` 放宽到 `<0.4.0-0`。0.2.x 上行为不变（`order` 在 0.2 时可省），0.3.x 由上面的 `order` 修复支撑。
+- **提示词里的段落位置有变化**：此前 section 没有 `order`，排序比较器得 `NaN`、等价于"保持追加顺序"（永远排在最后）；现在只读指令固定在 500、spec 索引固定在 950，即落在策略区与引用区。工具面与只读授权不受影响。
+
+## 测试
+
+- **两个注入点各补一条 `order` 断言**：断言 `order` 是有限数值、且没有任何属性值为 `undefined`。此前 420 个用例全绿也漏掉了这个缺陷——原测试只看 `name`/`text`。已用变异验证：去掉 `order` 时恰好这 2 条转红、其余不动。420 → **422** 全过。
+
+---
+
+## Fixed
+
+- **Injected sections now carry `order`, fixing unserializable `system/message` on DSH 0.3**: the spec index in `lib/spec.js` (`order: 950`, between `FILE_REFERENCE` 900 and the first tool section `TOOL_BASH` 1000) and the read-only planning instruction in `lib/readonly.js` (`order: 500`, alongside `PLAN_POLICY`) both state it explicitly. `dsh-system-prompt`'s `appendSection()` writes `order: section.order` into `source.sections[]` unconditionally, so a missing field becomes an **explicit `order: undefined`**, which `dsh-session`'s `snapshotJsonValue` rejects with `session event "system/message" carries non-JSON-serializable data`. Only allowlist-matched projects are affected (`system-prompt/assemble` filters by project root first), which is why the symptom was "Trellis workspaces fail on the first turn, everything else is fine" — the same root cause as the 09-05 breadcrumb (`user/message`) defect.
+
+## Compatibility
+
+- **Upper bound widened to `<0.4.0-0`**: `engines.dsh` and six `@deepseek-ai/dsh-*` peers keep their `>=0.2.2-rc.5` floor and move from `<0.3.0-0` to `<0.4.0-0`. Behaviour on 0.2.x is unchanged (`order` was optional there); 0.3.x support rests on the `order` fix above.
+- **Prompt section positions moved**: with no `order` the sort comparator yielded `NaN`, effectively "keep append order" (always last); the read-only instruction is now pinned at 500 and the spec index at 950, i.e. inside the policy and reference regions. The tool surface and read-only authorization are unaffected.
+
+## Tests
+
+- **One `order` assertion per injection point**: each asserts a finite numeric `order` and that no property value is `undefined`. All 420 tests stayed green with the defect present — the older assertions only looked at `name`/`text`. Verified by mutation: removing `order` turns exactly these 2 red and leaves the rest untouched. 420 → **422** passing.
+
 ## v1.3.1 — 2026-12-10
 
 补丁级发版，把 GitHub #7–#10 的四笔账一起收口：项目根解析改取「最深登记根」（不再依赖配置顺序）、漏登记嵌套根时给出一次性诊断、清掉两个零调用的死导出、allowlist 有了体检入口并能给出可直接粘贴的登记片段。**升级后每个已播种项目会在首轮会话重播技能副本**（版本号即内容指纹）。
