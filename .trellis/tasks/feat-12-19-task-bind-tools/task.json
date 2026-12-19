@@ -1,0 +1,11 @@
+{
+  "title": "新增模型侧 task bind/unbind 工具",
+  "status": "in_progress",
+  "work": {
+    "type": "feat",
+    "mode": "quick",
+    "stage": "check",
+    "execution_lane": "quick"
+  },
+  "description": "合并上游 b8e76fe：新增 dsh_trellis_sun_task_bind / dsh_trellis_sun_task_unbind 模型工具；bindSessionToExistingTask 校验 slug/直接子段/存在性/合法状态/拒绝 completed 后再写指针；同步 readonly PLANNING_TRIM 与 undecided 指令、README 工具表、spec；补测试。"
+}
