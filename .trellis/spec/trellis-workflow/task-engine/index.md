@@ -47,11 +47,11 @@
      status↔stage 耦合（`skills/_templates/work-types.md`）：planning ↔ feat prd/design/design-review；
      issue report/analyze；refactor scan/design；in_progress ↔ feat impl/review/check；issue fix/fix-note；
      refactor apply。`completed` 状态恒胜（展示终态）。未知/遗留 stage 回退到基于 status 的粗粒度相位。
-   - 三态授权（`lib/readonly.js` `authorizationOf`）：`undecided`（无任务且未跳过）→
-     仅裁剪 `write`/`edit` + 任务写工具（`dsh_trellis_sun_task_update` / `dsh_trellis_sun_artifact_update` /
+  - 三态授权（`lib/readonly.js` `authorizationOf`）：`undecided`（无任务且未跳过）→
+    仅裁剪 `write`/`edit`/`apply_patch` + 任务写工具（`dsh_trellis_sun_task_update` / `dsh_trellis_sun_artifact_update` /
      `dsh_trellis_sun_task_archive` / `dsh_trellis_sun_ui_update`），`dsh_trellis_sun_state` / `dsh_trellis_sun_task_create` /
-     `dsh_trellis_sun_task_skip` 与其余工具（含其他插件工具）保留；`planning`（规划型阶段）→
-     仅裁剪 `write`/`edit` + 任务生命周期工具（`dsh_trellis_sun_task_create` / `dsh_trellis_sun_task_skip` /
+    `dsh_trellis_sun_task_skip` 与其余工具（含其他插件工具）保留；`planning`（规划型阶段）→
+    仅裁剪 `write`/`edit`/`apply_patch` + 任务生命周期工具（`dsh_trellis_sun_task_create` / `dsh_trellis_sun_task_skip` /
      `dsh_trellis_sun_task_archive` / `dsh_trellis_sun_ui_update`），`dsh_trellis_sun_state` / `dsh_trellis_sun_task_update` /
      `dsh_trellis_sun_artifact_update` 与其余工具保留；`authorized`（写码阶段 / completed / 已跳过）→
      完整工具面（不裁剪）。裁剪是 **denylist**（只移除指定工具），不是 allowlist——
@@ -206,6 +206,15 @@
   "带 Trellis 的工作区报错、其他工作区正常"。新增任何注入点都要显式给 `order`，并补一条断言其
   有限的回归测试——只断言 `name`/`text` 的测试抓不到这个回归（证据：`fix(assemble)` 那次，420 个
   测试全绿却漏了它）。
+- **只读工具掩码不要依赖 `ctx.tools.definitions()`**（DSH 0.3 起）：0.3 的 `dsh-tools` 已移除
+  `definitions()`，改用 `getAll(scope?)`；但 0.2.3 起 `restrict({ deny })` 接受任意名称（包括尚未
+  注册的工具），因此 0.3 上直接把 `restrictDenyFor(...)` 的 deny 列表传给 `agent.ctx.tools.restrict`，
+  不要用 `definitions()` 求交后得到空数组而静默跳过（证据：`test/dsh-03-compat.test.js`）。
+  DSH 0.2.2-alpha.2 起 `apply_patch` 默认启用，两个裁剪集合都必须包含它，否则可绕过只读门禁。
+- **重写 `agent/pre-step` decision 必须展开原 decision**：宿主/其它插件（如 `dsh-goal-round-driver`）
+  会在 `next()` 的 enter decision 上携带 `startsRequestSeries` 等字段；本插件位于 `await next()`
+  之后，必须返回 `{ ...decision, messages: ... }`，禁止只构造 `{ kind: 'enter', messages }`
+  而丢弃其余字段（证据：`test/dsh-03-compat.test.js`）。
 - 安全边界别只信"文件名/字符集"校验：路径穿越要结合 `path.relative` 强约束为直接子段。
 - 删除类操作（模板修剪、归档移动）用 `node:fs` 时必须以**硬编码相对路径 + 沙箱策略 fail-closed**
   双保险，绝不允许"扫描并删除用户内容"的宽松实现；`dsh-fs` 无 delete/move 原语是已知边界。
