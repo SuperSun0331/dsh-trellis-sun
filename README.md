@@ -202,8 +202,8 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 
 | 授权状态 | 触发条件 | 被裁剪的工具 | 说明 |
 |---|---|---|---|
-| `undecided` | 项目在白名单内、无活跃任务且未声明跳过 | `write` / `edit` + `dsh_trellis_sun_task_update` / `dsh_trellis_sun_artifact_update` / `dsh_trellis_sun_task_archive` / `dsh_trellis_sun_ui_update` | 移除代码写工具与任务写工具，避免盲目直接改写源码；`dsh_trellis_sun_task_create` / `dsh_trellis_sun_task_skip` 与所有其他工具（含其他插件工具）保留 |
-| `planning` | 任务处于规划类阶段（`prd`, `design`, `scan`, `report` 等） | `write` / `edit` + `dsh_trellis_sun_task_create` / `dsh_trellis_sun_task_skip` / `dsh_trellis_sun_task_archive` / `dsh_trellis_sun_ui_update` | 移除通用 `write` / `edit` 工具与任务生命周期工具，仅放行受控的任务产物更新；`dsh_trellis_sun_task_update` / `dsh_trellis_sun_artifact_update` 与所有其他工具保留 |
+| `undecided` | 项目在白名单内、无活跃任务且未声明跳过 | `write` / `edit` / `apply_patch` + `dsh_trellis_sun_task_update` / `dsh_trellis_sun_artifact_update` / `dsh_trellis_sun_task_archive` / `dsh_trellis_sun_ui_update` | 移除代码写工具与任务写工具，避免盲目直接改写源码；`dsh_trellis_sun_task_create` / `dsh_trellis_sun_task_bind` / `dsh_trellis_sun_task_unbind` / `dsh_trellis_sun_task_skip` 与所有其他工具（含其他插件工具）保留 |
+| `planning` | 任务处于规划类阶段（`prd`, `design`, `scan`, `report` 等） | `write` / `edit` / `apply_patch` + `dsh_trellis_sun_task_create` / `dsh_trellis_sun_task_bind` / `dsh_trellis_sun_task_unbind` / `dsh_trellis_sun_task_skip` / `dsh_trellis_sun_task_archive` / `dsh_trellis_sun_ui_update` | 移除通用代码写工具与任务生命周期工具，仅放行受控的任务产物更新；禁止规划期用 bind 切换到实施中任务逃逸只读窗口；`dsh_trellis_sun_task_update` / `dsh_trellis_sun_artifact_update` 与所有其他工具保留 |
 | `authorized` | 任务进入实施阶段（`impl`, `fix`, `apply`）或用户已跳过 | 无（不裁剪） | 允许根据设计方案修改项目源码 |
 
 > 注：`dsh_trellis_sun_artifact_update` 仅允许写入当前任务目录（`.trellis/tasks/<slug>/`）内的白名单文档，杜绝跨目录修改。
@@ -267,7 +267,9 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 插件向运行时注册了以下专用工具：
 
 - **`dsh_trellis_sun_task_create`**：创建新的工作流任务，生成初始 `task.json` 与阶段交付物模板，并自动绑定当前会话。
-- **`dsh_trellis_sun_task_update`**：推进任务阶段、更新步骤进度、记录验证证据或更新任务信息，不改变当前会话绑定。显式传入 `slug` 只选择更新目标；切换任务请使用看板的激活按钮。
+- **`dsh_trellis_sun_task_bind`**：将当前会话绑定到已存在的未完成任务（校验 slug、任务存在性与合法状态，拒绝已完成任务），并刷新阶段徽标与后续 `artifact_update` 的默认落点；切换当前会话任务前应先征得用户同意。
+- **`dsh_trellis_sun_task_unbind`**：解除当前会话的任务绑定（写入 `current_task: null`，保留平台字段），用于回到无任务状态或在 `task_skip` 前解绑。
+- **`dsh_trellis_sun_task_update`**：推进任务阶段、更新步骤进度、记录验证证据或更新任务信息，不改变当前会话绑定。显式传入 `slug` 只选择更新目标；切换任务请使用看板的激活按钮或 `dsh_trellis_sun_task_bind`。
 - **`dsh_trellis_sun_artifact_update`**：安全更新任务交付文档。当前流程产物为 `prd.md` / `design.md` / `spec-delta.md` / `review.md` / `report.md` / `analysis.md` / `fix-note.md` / `scan.md` / `refactor-design.md` / `apply-notes.md`；`implement.md` / `checklist.yaml` / `check.md` / `design-review.md` 标为历史兼容名，仅供存量任务更新。路径限定在当前任务目录内。
 - **`dsh_trellis_sun_task_archive`**：将已完成的任务归档至 `.trellis/tasks/archive/YYYY-MM/` 目录下，并解除当前会话绑定。
 - **`dsh_trellis_sun_task_skip`**：经用户同意后，在当前会话跳过 Trellis 工作流约束，直接放行全量工具权限。
