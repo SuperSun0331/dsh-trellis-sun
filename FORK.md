@@ -66,6 +66,11 @@ dispatch 参数，而是被裸调用。`test/doc-config-route.test.js` 里的 6 
 `migrateProjectSkillCopies` 自愈清理（保留用户技能），`--reseed` 保留为兼容清理入口。
 前缀避免与项目既有 Trellis 技能同名冲突。
 
+**父子任务树合并上游 `95599a2`**：`task.json` 支持单父 `parentSlug`（create/update/read 全链路），
+`buildBoard` 在宿主端归一化自引用/悬空/环链接并保留归档父链接；子任务 `task_update` 成功后
+`cascadeParentStatus` 按兄弟状态回写父 `status`/steps（已完成父不重写、归档父跳过）。Web 浮层与
+大看板按父子树链式折叠（默认折叠、搜索强制展开、隐藏行不参与键盘导航），UI 适配本分支 v2 看板。
+
 **刻意不改**的部分：
 
 - loader 条目 id `dsh-trellis-sun` —— 它同时是设置命名空间，改名会让已保存的配置失联；

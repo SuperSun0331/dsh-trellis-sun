@@ -39,6 +39,7 @@
 - **质量验收门禁**：细化步骤流转状态（`pending`、`in_progress`、`verifying`、`blocked`、`completed`），支持区分自动化测试（AI 验证）与人工审批卡点，并在任务完结时严格检查验收状态。
 - **可选规划期只读保护**：开启配置项后，可在方案获批前于运行时过滤掉代码写工具（`write` / `edit` / `apply_patch`），仅开放文档受控修改通道，确保方案敲定后再动代码。
 - **会话级状态隔离**：各会话的任务绑定关系独立存储在 `.trellis/.runtime/sessions/` 中，多会话与并发子代理并行工作时互不串扰。
+- **父子任务树**：`task_create` / `task_update` 可传 `parentSlug`（`null` 清除）建立单父子关系；看板浮层与大看板按父子链缩进折叠展示（默认折叠、搜索强制展开，键盘导航只覆盖可见行），子任务状态变更自动聚合父任务的 `status`/steps（已完成父不重写、归档父跳过）。
 - **双模态任务看板（视觉语言 v2）**：常态为极简紧凑弹窗（当前绑定任务置顶为焦点卡片，内置高亮步骤清单与折叠态；下方按状态分组列出任务流），可一键展开为全屏大看板（按「进行中 / 规划中 / 已完成」分组表格，支持 `⌘K` 实时搜索与工作流类型筛选）；右侧详情面板内置 **Step Tracker 步骤流水线**、阶段轨道节点与产物文件列表。看板遵循**单强调色设计**与**克制交互**——不直接改任务状态，仅提供「▶ 推进任务」将指令安全填入输入框交由 Agent 执行，产物点击生成 `@.trellis/tasks/...` 原生文件引用交给 DSH 原生查看。
 - **Git 干净度校验（支持局部校验）**：任务完成和归档时自动检查 Git 工作区状态，防止遗留未提交的脏代码。若工作区存在与任务无关的未提交改动，可在 `dsh_trellis_sun_task_update` / `dsh_trellis_sun_task_archive` 中通过 `modified_files` 声明任务实际改动文件，校验将限缩到清单内文件（须已提交），清单外未提交改动仅告警、不再阻塞；未传该参数时保持全局严格校验。
 - **spec 增量提案（spec-delta）**：feat 轨道的 `design` 阶段与 `design.md` 同时产出 `spec-delta.md`——按 ADDED / MODIFIED / REMOVED 写清「本次改动对常驻 spec 的增量」，**两者都批准后才进 impl**；归档时由 `dsh-trellis-sun-finish-work` 逐条机械合并进常驻 spec，旧文本必须与目标文件逐字一致、章节锚点必须存在且不重复，任何一条对不上就**停下询问**，禁止静默合并。它与「实施后复盘教训」（`update-spec`）是两件不同的事。
@@ -266,10 +267,10 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 
 插件向运行时注册了以下专用工具：
 
-- **`dsh_trellis_sun_task_create`**：创建新的工作流任务，生成初始 `task.json` 与阶段交付物模板，并自动绑定当前会话。
+- **`dsh_trellis_sun_task_create`**：创建新的工作流任务，生成初始 `task.json` 与阶段交付物模板，并自动绑定当前会话；可选 `parentSlug` 指定父任务。
 - **`dsh_trellis_sun_task_bind`**：将当前会话绑定到已存在的未完成任务（校验 slug、任务存在性与合法状态，拒绝已完成任务），并刷新阶段徽标与后续 `artifact_update` 的默认落点；切换当前会话任务前应先征得用户同意。
 - **`dsh_trellis_sun_task_unbind`**：解除当前会话的任务绑定（写入 `current_task: null`，保留平台字段），用于回到无任务状态或在 `task_skip` 前解绑。
-- **`dsh_trellis_sun_task_update`**：推进任务阶段、更新步骤进度、记录验证证据或更新任务信息，不改变当前会话绑定。显式传入 `slug` 只选择更新目标；切换任务请使用看板的激活按钮或 `dsh_trellis_sun_task_bind`。
+- **`dsh_trellis_sun_task_update`**：推进任务阶段、更新步骤进度、记录验证证据或更新任务信息（含 `parentSlug`，`null` 清除父子关系），不改变当前会话绑定；子任务状态变更会级联父任务。显式传入 `slug` 只选择更新目标；切换任务请使用看板的激活按钮或 `dsh_trellis_sun_task_bind`。
 - **`dsh_trellis_sun_artifact_update`**：安全更新任务交付文档。当前流程产物为 `prd.md` / `design.md` / `spec-delta.md` / `review.md` / `report.md` / `analysis.md` / `fix-note.md` / `scan.md` / `refactor-design.md` / `apply-notes.md`；`implement.md` / `checklist.yaml` / `check.md` / `design-review.md` 标为历史兼容名，仅供存量任务更新。路径限定在当前任务目录内。
 - **`dsh_trellis_sun_task_archive`**：将已完成的任务归档至 `.trellis/tasks/archive/YYYY-MM/` 目录下，并解除当前会话绑定。
 - **`dsh_trellis_sun_task_skip`**：经用户同意后，在当前会话跳过 Trellis 工作流约束，直接放行全量工具权限。
