@@ -48,7 +48,7 @@ dispatch 参数，而是被裸调用。`test/doc-config-route.test.js` 里的 6 
 `No peer dependency issues found`。
 
 证据：整套测试在 DSH 0.3.0-rc.4 / Cordis 4.2.1（以及兼容回归的 0.2.2-rc.5）上全绿；
-当前计数见 `npm test`（0.3 适配完成后 434 条）。
+当前计数见 `npm test`（0.3 适配与 P1 合并完成后 446 条）。
 
 ## 2. 身份
 
@@ -65,6 +65,10 @@ dispatch 参数，而是被裸调用。`test/doc-config-route.test.js` 里的 6 
 `.agents/skills/` 复制；旧版复制且带 `.trellis-version` 标记的官方副本由
 `migrateProjectSkillCopies` 自愈清理（保留用户技能），`--reseed` 保留为兼容清理入口。
 前缀避免与项目既有 Trellis 技能同名冲突。
+
+**任务绑定工具合并上游 `b8e76fe`**：新增模型侧 `dsh_trellis_sun_task_bind` / `dsh_trellis_sun_task_unbind`
+（写前校验 slug 直接子段/存在性/合法 status/拒绝 completed，写后刷新摘要）；`PLANNING_TRIM` 裁剪
+bind/unbind、`UNDECIDED_TRIM` 保留，README/EN 与 task-engine spec 同步。
 
 **父子任务树合并上游 `95599a2`**：`task.json` 支持单父 `parentSlug`（create/update/read 全链路），
 `buildBoard` 在宿主端归一化自引用/悬空/环链接并保留归档父链接；子任务 `task_update` 成功后

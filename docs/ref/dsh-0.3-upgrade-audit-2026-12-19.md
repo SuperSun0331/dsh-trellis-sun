@@ -222,6 +222,24 @@ write-gate 加固等改动；更新时建议一并刷新。
 
 - 本仓：`git log d30f232..HEAD`、`git diff --stat d30f232 HEAD`、
   `lib/index.js:1447/1504/1707-1710`、`lib/readonly.js:37-60`、`package.json:63-85`。
+
+## 5. 落地状态（2026-12-19 后续更新）
+
+清单已在本日全部落地并归档（`main` 未 push，包版本未抬）：
+
+- P0 三项：`issue-12-19-dsh-03-readonly-fixes`（`af8aec8`）——0.3 `restrict({ deny })` 直发、
+  `apply_patch` 入 deny 集、pre-step 展开 decision；新增 `test/dsh-03-compat.test.js`。
+- P1-1 / P1-2：`feat-12-19-dsh-03-host-adapt`（`65d800d`）——`system-prompt/assemble` 优先
+  `context.agent/context.session`；devDependencies 0.3.0-rc.4 / Cordis 4.2.1 / Schemastery 3.20.1；
+  engines.node 与 CI/release Node 24.22.3。
+- P1-3：`feat-12-19-skill-provider`（`02b1a03`）——16 个 `dsh-trellis-sun-*` 技能改由
+  `ctx.skills.registerProvider` 内置提供；旧 `.trellis-version` 项目自动清理官方副本并保留自定义技能；
+  `--reseed` 保留为兼容清理入口；新增 `test/skill-provider.test.js`。
+- P1-4：`feat-12-19-task-bind-tools`（`ca9f166`）新增 `dsh_trellis_sun_task_bind/unbind`；
+  `feat-12-19-parent-child-tasks`（`606dcaa`）合并 `parentSlug`、看板归一化、状态级联与 Web 折叠树，
+  新增 `test/parent-child.test.js`。
+- 最终验证：`npm test` → **446 pass / 0 fail**；锁定 `pnpm install --frozen-lockfile` 通过。
+- P2 客户端核对仍属"无需强制改"；本次未做 `<package>/client` 现代化迁移，也未重启用户桌面宿主。
 - 上游：`https://github.com/1264459640/dsh-trellis` 本地浅克隆的 `c291554`（0.6.0）与 `d30f232`（0.5.1）。
 - DSH 0.3.0-rc.4：
   `app.asar/dsh/node_modules/@deepseek-ai/dsh/package.json`（version 0.3.0-rc.4，engines.node），
