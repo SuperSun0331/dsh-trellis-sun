@@ -1,0 +1,11 @@
+{
+  "title": "修 DSH 0.3 下只读保护失效、apply_patch 漏拦与 pre-step 丢失 startsRequestSeries",
+  "status": "in_progress",
+  "work": {
+    "type": "issue",
+    "mode": "quick",
+    "stage": "fix-note",
+    "execution_lane": "quick"
+  },
+  "description": "修复 DSH 0.3 适配审计中的三项 P0：1) ctx.tools.definitions() 已移除导致 read-only restrict 掩码恒为空；2) UNDECIDED_TRIM/PLANNING_TRIM 未包含 0.3 默认启用的 apply_patch；3) agent/pre-step 重写 decision 时未展开 decision 丢弃 startsRequestSeries。补契约测试并实机/单测验证。"
+}
