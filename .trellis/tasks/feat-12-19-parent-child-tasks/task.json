@@ -1,6 +1,6 @@
 {
   "title": "增强父子任务支持（parentSlug + 归档/循环归一化 + 状态级联 + 折叠树 UI）",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "quick",
