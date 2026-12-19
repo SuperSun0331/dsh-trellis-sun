@@ -1,0 +1,55 @@
+{
+  "title": "DSH 0.3 宿主适配：context.agent 优先 + 开发依赖/CI Node 对齐",
+  "status": "in_progress",
+  "work": {
+    "type": "feat",
+    "mode": "quick",
+    "stage": "check",
+    "execution_lane": "quick"
+  },
+  "description": "完成审计 P1-1/P1-2：system-prompt/assemble 优先使用 0.3 的 context.agent/context.session 并保留回退；devDependencies 升至 DSH 0.3.0-rc.4、Cordis 4.2.1、Schemastery 3.20.1；engines.node 与 CI/release 工作流 Node 对齐 DSH 0.3 要求；更新锁文件与测试。",
+  "steps": [
+    {
+      "id": "context-agent",
+      "title": "assemble handler 优先使用 context.agent/session 并补用例",
+      "status": "completed",
+      "spec": "lib/index.js system-prompt/assemble 取 context.agent ?? currentInitiator；test/assemble.test.js 新增 currentInitiator undefined + context.agent 用例",
+      "acceptance": [
+        "test/assemble.test.js 的新用例通过，且旧用例不回归",
+        "node --check lib/index.js 通过"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "node --test test/assemble.test.js → 12 pass / 0 fail（新增 context.agent/currentInitiator unavailable 用例）；node --check lib/index.js 通过"
+    },
+    {
+      "id": "deps-ci",
+      "title": "devDependencies、engines、锁文件与 CI Node 对齐 0.3",
+      "status": "completed",
+      "spec": "package.json devDependencies 6 个 DSH 包 0.3.0-rc.4 / cordis 4.2.1 / schemastery 3.20.1；engines.node ^24.22.3 || >=26.13.1；pnpm-lock 同步；ci.yml 与 release.yml Node 24.22.3",
+      "acceptance": [
+        "package.json 与 pnpm-lock.yaml 无漂移（pnpm install --frozen-lockfile 通过或等价核验）",
+        "workflows 无 22.x Node 配置"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "npx pnpm@10.34.10 install --frozen-lockfile --ignore-scripts exit 0（Lockfile up to date）；package.json 版本/engines 已核对；ci.yml/release.yml 无 22.x Node"
+    },
+    {
+      "id": "verify",
+      "title": "全量测试与回归验证",
+      "status": "completed",
+      "spec": "使用 0.3 依赖运行 npm test；确认改动文件覆盖清单与 fix-note/review 产物",
+      "acceptance": [
+        "npm test 全部通过（>=426）",
+        "changed files 语法检查通过"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "npm test（0.3 依赖）→ # tests 426 / # pass 426 / # fail 0；node --check lib/index.js、test/assemble.test.js 通过"
+    }
+  ]
+}
