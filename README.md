@@ -4,7 +4,7 @@
   <b style="font-size: 1.3em;">Trellis 工作流扩展 · DeepSeek Harness</b><br />
   <sub>结构化阶段流转 · 步骤状态机 · 质量验收门禁 · spec 增量合并 · 证据型 review · 可选规划期只读保护</sub><br /><br />
   <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
-  <img alt="Node Version" src="https://img.shields.io/badge/Node.js-≥20-green.svg" />
+  <img alt="Node Version" src="https://img.shields.io/badge/Node.js-≥24.22.3-green.svg" />
   <img alt="Step State Machine" src="https://img.shields.io/badge/Steps-5--State%20Machine-blue.svg" />
   <img alt="Verification Gate" src="https://img.shields.io/badge/Gate-Verified%20Check-success.svg" />
   <img alt="Spec Delta" src="https://img.shields.io/badge/Spec--Delta%20Merged-purple.svg" />
@@ -17,7 +17,7 @@
 
 ---
 
-> **sun-Trellis 分支** — 本仓库 fork 自上游 `@banana-peeljj12/dsh-trellis` v0.5.1，主线跟随 DSH 0.2.2-rc.5 / Cordis 4.1.0。包名改为 `dsh-trellis-sun`，内置技能统一为 `dsh-trellis-sun-*`，内置工具统一为 `dsh_trellis_sun_*`，可与项目中已有的 Trellis 技能并存而不互相覆盖。与上游的差异清单见 [FORK.md](./FORK.md)。
+> **sun-Trellis 分支** — 本仓库 fork 自上游 `@banana-peeljj12/dsh-trellis` v0.5.1，主线跟随 DSH 0.3.0-rc.4 / Cordis 4.2.1（仍兼容 0.2.2-rc.5+ 的 peer 范围）。包名改为 `dsh-trellis-sun`，内置技能统一为 `dsh-trellis-sun-*`，内置工具统一为 `dsh_trellis_sun_*`，可与项目中已有的 Trellis 技能并存而不互相覆盖。与上游的差异清单见 [FORK.md](./FORK.md)。
 
 ## 项目简介
 
@@ -37,7 +37,7 @@
 - **结构化阶段流转**：提供特性开发（feat）、缺陷修复（issue）与代码重构（refactor）三条标准阶段轨道，引导模型逐步推进。
 - **统一执行清单**：以任务根目录下的 `task.json.steps` 作为唯一的执行状态依据，避免分散维护清单带来的状态不一致。
 - **质量验收门禁**：细化步骤流转状态（`pending`、`in_progress`、`verifying`、`blocked`、`completed`），支持区分自动化测试（AI 验证）与人工审批卡点，并在任务完结时严格检查验收状态。
-- **可选规划期只读保护**：开启配置项后，可在方案获批前于运行时过滤掉代码写工具（`write` / `edit`），仅开放文档受控修改通道，确保方案敲定后再动代码。
+- **可选规划期只读保护**：开启配置项后，可在方案获批前于运行时过滤掉代码写工具（`write` / `edit` / `apply_patch`），仅开放文档受控修改通道，确保方案敲定后再动代码。
 - **会话级状态隔离**：各会话的任务绑定关系独立存储在 `.trellis/.runtime/sessions/` 中，多会话与并发子代理并行工作时互不串扰。
 - **双模态任务看板（视觉语言 v2）**：常态为极简紧凑弹窗（当前绑定任务置顶为焦点卡片，内置高亮步骤清单与折叠态；下方按状态分组列出任务流），可一键展开为全屏大看板（按「进行中 / 规划中 / 已完成」分组表格，支持 `⌘K` 实时搜索与工作流类型筛选）；右侧详情面板内置 **Step Tracker 步骤流水线**、阶段轨道节点与产物文件列表。看板遵循**单强调色设计**与**克制交互**——不直接改任务状态，仅提供「▶ 推进任务」将指令安全填入输入框交由 Agent 执行，产物点击生成 `@.trellis/tasks/...` 原生文件引用交给 DSH 原生查看。
 - **Git 干净度校验（支持局部校验）**：任务完成和归档时自动检查 Git 工作区状态，防止遗留未提交的脏代码。若工作区存在与任务无关的未提交改动，可在 `dsh_trellis_sun_task_update` / `dsh_trellis_sun_task_archive` 中通过 `modified_files` 声明任务实际改动文件，校验将限缩到清单内文件（须已提交），清单外未提交改动仅告警、不再阻塞；未传该参数时保持全局严格校验。
@@ -53,7 +53,7 @@
 
 ### 1. 安装插件
 
-确保环境 Node.js ≥ 20。本分支通过 git 分发、**不发布到 npm**，因此用本地/克隆目录安装：
+确保环境 Node.js ≥ 24.22.3（DSH 0.3 的要求）。本分支通过 git 分发、**不发布到 npm**，因此用本地/克隆目录安装：
 
 ```sh
 git clone https://github.com/SuperSun0331/dsh-trellis-sun
@@ -91,7 +91,7 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 > `installation rejected` 并拒绝加载——这不是代码问题，而是声明问题：
 > 例如上游曾把 `^0.1.7-rc.1`（= `>=0.1.7-rc.1 <0.2.0-0`）留在 `0.2.0-rc.2` 运行时上，
 > 结果直接 `installation rejected`。升级 DSH 后若插件突然失效，请先核对 peer 范围。
-> 本仓库面向 **DSH 0.2.2-rc.5 / Cordis 4.1.0**（Cordis 4.1.0 的 `waterfall` 尾参语义变更已在本分支修掉），
+> 本仓库面向 **DSH 0.3.0-rc.4 / Cordis 4.2.1**（同时保留 DSH 0.2.2-rc.5+ 的 peer 兼容声明），
 > 与上游的差异见 [FORK.md](./FORK.md)，上游 0.2.0-rc.2 的审计证据见
 > [`docs/ref/dsh-0.2.0-rc.2-audit.md`](docs/ref/dsh-0.2.0-rc.2-audit.md)。
 

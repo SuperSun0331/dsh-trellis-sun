@@ -4,7 +4,7 @@
   <b style="font-size: 1.3em;">Trellis Workflow Extension for DeepSeek Harness</b><br />
   <sub>Structured Stage Progression · Step State Machine · Verification Gates · Spec-Delta Merge · Evidence-Based Review · Optional Read-Only Planning</sub><br /><br />
   <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
-  <img alt="Node Version" src="https://img.shields.io/badge/Node.js-≥20-green.svg" />
+  <img alt="Node Version" src="https://img.shields.io/badge/Node.js-≥24.22.3-green.svg" />
   <img alt="Step State Machine" src="https://img.shields.io/badge/Steps-5--State%20Machine-blue.svg" />
   <img alt="Verification Gate" src="https://img.shields.io/badge/Gate-Verified%20Check-success.svg" />
   <img alt="Spec Delta" src="https://img.shields.io/badge/Spec--Delta%20Merged-purple.svg" />
@@ -17,7 +17,7 @@
 
 ---
 
-> **sun-Trellis fork** — this repo is forked from upstream `@banana-peeljj12/dsh-trellis` v0.5.1 and tracks DSH 0.2.2-rc.5 / Cordis 4.1.0. The package is published as `dsh-trellis-sun`; bundled skills are prefixed `dsh-trellis-sun-*` and bundled tools `dsh_trellis_sun_*`, so they coexist with an existing Trellis skill set instead of overwriting it. See [FORK.md](./FORK.md) for the divergence list.
+> **sun-Trellis fork** — this repo is forked from upstream `@banana-peeljj12/dsh-trellis` v0.5.1 and tracks DSH 0.3.0-rc.4 / Cordis 4.2.1 (the peer range still admits DSH 0.2.2-rc.5+). The package is published as `dsh-trellis-sun`; bundled skills are prefixed `dsh-trellis-sun-*` and bundled tools `dsh_trellis_sun_*`, so they coexist with an existing Trellis skill set instead of overwriting it. See [FORK.md](./FORK.md) for the divergence list.
 
 ## Overview
 
@@ -53,7 +53,7 @@ In complex, multi-turn AI coding workflows, typical pain points include:
 
 ### 1. Installation
 
-Ensure Node.js ≥ 20 is installed. This fork ships through git and is **not published to npm**, so install it from a clone:
+Ensure Node.js ≥ 24.22.3 is installed (required by DSH 0.3). This fork ships through git and is **not published to npm**, so install it from a clone:
 
 ```sh
 git clone https://github.com/SuperSun0331/dsh-trellis-sun
@@ -95,7 +95,7 @@ After installation, **restart the DSH service**.
 > loaded. This is a declaration problem, not a code problem: upstream once left
 > `^0.1.7-rc.1` (= `>=0.1.7-rc.1 <0.2.0-0`) on a `0.2.0-rc.2` runtime and got
 > `installation rejected` outright. If the plugin suddenly stops working after a DSH upgrade,
-> check the peer ranges first. This repository targets **DSH 0.2.2-rc.5 / Cordis 4.1.0**
+> check the peer ranges first. This repository targets **DSH 0.3.0-rc.4 / Cordis 4.2.1**
 > (the Cordis 4.1.0 `waterfall` tail-argument change is fixed on this branch); see
 > [FORK.md](./FORK.md) for the divergence and
 > [`docs/ref/dsh-0.2.0-rc.2-audit.md`](docs/ref/dsh-0.2.0-rc.2-audit.md) for the upstream audit evidence.

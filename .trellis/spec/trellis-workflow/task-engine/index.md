@@ -215,6 +215,11 @@
   会在 `next()` 的 enter decision 上携带 `startsRequestSeries` 等字段；本插件位于 `await next()`
   之后，必须返回 `{ ...decision, messages: ... }`，禁止只构造 `{ kind: 'enter', messages }`
   而丢弃其余字段（证据：`test/dsh-03-compat.test.js`）。
+- **`system-prompt/assemble` 先读 0.3 的 `context.agent` / `context.session`**：DSH 0.3 的
+  `AssembleContext`（由 `dsh-agent` 合并扩展）显式携带 `agent?: Agent` 与 `session`；仅当 context
+  缺失时才回退 `ctx.agents.currentInitiator()`。不要把 `currentInitiator()` 当成唯一来源——在
+  agentless/preview 或未来由宿主发起的 assembly 中它会返回 `undefined`，导致 section 静默不注入
+  （证据：`test/assemble.test.js` 的 `currentInitiator is unavailable` 用例）。
 - 安全边界别只信"文件名/字符集"校验：路径穿越要结合 `path.relative` 强约束为直接子段。
 - 删除类操作（模板修剪、归档移动）用 `node:fs` 时必须以**硬编码相对路径 + 沙箱策略 fail-closed**
   双保险，绝不允许"扫描并删除用户内容"的宽松实现；`dsh-fs` 无 delete/move 原语是已知边界。
