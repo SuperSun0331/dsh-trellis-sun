@@ -73,17 +73,16 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 > 装的若是本地开发目录，用 `link:<仓库绝对路径>`；装完成后**完整退出并重启桌面版**
 > （含托盘图标，确认任务管理器中不再有 `DeepSeek Harness.exe`）才会生效。
 
-> **升级或改动了技能之后：项目里的技能副本不会自动跟着变。** 播种按项目内的
-> `.agents/skills/.trellis-version` 标记判定——版本号没变就整体跳过（否则每次启动都会覆写一遍）。
-> 所以换了包、或改了 `skills/**`，请二选一：
+> **技能已改为内置 provider，不再复制到项目目录。** 16 个 `dsh-trellis-sun-*` 技能经
+> `ctx.skills.registerProvider` 直接从包内 `skills/` 提供；升级包或改 `skills/**` 后只需重启宿主，
+> 无需抬版本或重播种。旧版复制到项目 `.agents/skills/` 的官方副本、`_templates/` 与
+> `.trellis-version` 标记会在命中项目的首轮自动清理（自定义技能保留）。
 >
 > ```sh
-> # A) 对指定项目强制重播（覆写同名技能与模板，并清理废弃模板）
+> # 可选：手动清理某个项目的旧技能副本（兼容入口；不复制技能，--dry-run 只预览）
 > node scripts/install.mjs --reseed --project <项目根目录>
-> # 想先看会改什么：追加 --dry-run
 > ```
 >
-> B) 抬 `package.json` 的 version 后重启宿主——已播过的项目会进入覆写分支。
 > `--reseed` 不能与 `--uninstall` / `--fix-deps` / `--patch-harness` / `--auto` 同时使用。
 
 > **版本兼容性**：插件声明的 `@deepseek-ai/dsh-*` peer 范围必须覆盖当前 DSH 运行时版本。
@@ -105,11 +104,11 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 
 > **嵌套项目要各自登记**：一个会话归属于**能覆盖它的最深登记根**（最长前缀匹配，与列表顺序无关，
 > 见 [#7](https://github.com/SuperSun0331/dsh-trellis-sun/issues/7)）。因此 `<root>/app` 这类子项目若
-> 不单独登记，会话就会被父根接管（读到父项目的 `.trellis`、技能也播种到父根）。漏登记时插件会在该会话
+> 不单独登记，会话就会被父根接管（读到父项目的 `.trellis`，旧版技能副本也按父根管理）。漏登记时插件会在该会话
 > 提示一次（`console.warn` + 面包屑一行，**不改变归属**），照着提示把它加进白名单即可归位。
 
 > **配置在仓库外，记得迁移**：`allowlist` 只存在于 `<DSH_HOME>/profiles/desktop/cordis.patch.yml`，
-> 不随仓库走。换机或重装时按原样抄一份——漏抄不会报错，只会静默不播种。
+> 不随仓库走。换机或重装时按原样抄一份——漏抄不会报错，只会静默不生效。
 
 > **失效条目与体检**：删掉的工作树、移动过的项目会留下死条目。调用 `dsh_trellis_sun_state` 的返回里带
 > `allowlist: { total, missing, untracked, suggestion }`：`missing` 是目录已不存在，`untracked` 是目录在
@@ -327,7 +326,7 @@ dsh-trellis-sun/
 ├── lib/
 │   ├── index.js            # 插件入口：注册 pre-step 钩子、运行时工具过滤与 API 路由
 │   ├── task.js             # 任务执行逻辑：步骤流转、验证门禁检查与状态校验
-│   ├── skills.js           # 技能供给：向项目注入工作流技能与产物模板，含废弃模板自愈修剪
+│   ├── skills.js           # 内置技能 provider（ctx.skills.registerProvider）+ 旧项目副本/废弃模板迁移清理
 │   ├── breadcrumb.js       # 上下文提示：提取焦点步骤与构建面包屑
 │   ├── readonly.js         # 只读策略：推导 undecided / planning / authorized 授权状态
 │   ├── spec.js             # 规范索引：读取 .trellis/doc.json files 白名单并按预算注入正文
@@ -343,7 +342,7 @@ dsh-trellis-sun/
 │   ├── trust.js            # Web 只读 API 的本地浏览器信任围栏（非鉴权层）
 │   └── types/index.d.ts    # TypeScript 类型定义
 ├── scripts/
-│   ├── install.mjs         # 安装/接线 CLI：--reseed 重播技能、--project 指定项目、--fix-deps、--patch-harness
+│   ├── install.mjs         # 安装/接线 CLI：--reseed 清理旧技能副本、--project 指定项目、--fix-deps、--patch-harness
 │   └── extract-changelog.mjs  # 从 CHANGELOG 抽取某版本的双语正文
 ├── skills/                 # 16 个内置工作流技能 + _templates/（阶段模板、work-types、graph-queries 与 doc-review 协议）
 ├── docs/images/            # 界面截图与架构图素材

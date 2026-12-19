@@ -20,7 +20,7 @@ import path from 'node:path'
 import { createTaskRecord } from '../lib/task.js'
 import { ALLOWED_ARTIFACTS, updateTaskArtifact } from '../lib/artifact.js'
 import { archiveTaskRecord } from '../lib/archive.js'
-import { ensureProjectSkills } from '../lib/skills.js'
+import { createBundledSkillProvider } from '../lib/skills.js'
 import { PLANNING_TRIM, restrictDenyFor } from '../lib/readonly.js'
 import { stagePhase } from '../lib/state.js'
 
@@ -176,26 +176,23 @@ test('seam 5 — a pre-1.1.0 feat task without spec-delta.md still archives', as
   }
 })
 
-test('seam 4 — provisioning ships the shared graph protocol next to the skills that cite it', async () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'trellis-seam-provision-'))
-  try {
-    const res = await ensureProjectSkills(mockFs(root), root)
-    assert.ok(res.copied.length > 0)
+test('seam 4 — bundled provider resourceBase exposes the shared graph protocol next to the skills that cite it', async () => {
+  const provider = createBundledSkillProvider({})
+  const listed = await provider.list()
+  const base = listed.candidates[0] && listed.candidates[0].resourceBase.path
+  assert.equal(typeof base, 'string', 'provider must publish its package skills resourceBase')
 
-    // The three skills cite `_templates/graph-queries.md`; if provisioning did
-    // not ship it, every one of those references would dangle.
-    for (const rel of [
-      '_templates/graph-queries.md',
-      '_templates/work-types.md',
-      '_templates/feat/spec-delta.md',
-      'dsh-trellis-sun-feat/SKILL.md',
-      'dsh-trellis-sun-check/SKILL.md',
-      'dsh-trellis-sun-before-dev/SKILL.md',
-      'dsh-trellis-sun-finish-work/SKILL.md',
-    ]) {
-      assert.equal(existsSync(path.join(root, '.agents', 'skills', rel)), true, `missing provisioned file: ${rel}`)
-    }
-  } finally {
-    rmSync(root, { recursive: true, force: true })
+  // The three skills cite `_templates/graph-queries.md`; if the provider's
+  // resource base did not expose it, every one of those references would dangle.
+  for (const rel of [
+    '_templates/graph-queries.md',
+    '_templates/work-types.md',
+    '_templates/feat/spec-delta.md',
+    'dsh-trellis-sun-feat/SKILL.md',
+    'dsh-trellis-sun-check/SKILL.md',
+    'dsh-trellis-sun-before-dev/SKILL.md',
+    'dsh-trellis-sun-finish-work/SKILL.md',
+  ]) {
+    assert.equal(existsSync(path.join(base, rel)), true, `missing packaged resource: ${rel}`)
   }
 })

@@ -80,10 +80,17 @@
    `findActiveStep` 优先级：`blocked` > `in_progress` > `verifying` > `pending`（阻塞最先暴露）；
    `formatStepPrompt` 分级渲染：`blocked`（阻塞原因）、`verifying + human`（👤 人工验收等待卡点，
    严禁模型擅自推进）、`verifying + ai`（执行 design.md 验证命令并记录证据）。
-6. **废弃模板自动修剪（self-healing）**：`ensureProjectSkills` 每轮运行时会清理项目级残留的
-   废弃模板（`DEPRECATED_PROJECT_TEMPLATES`：`.agents/skills/_templates/` 与 `.trellis/templates/`
-   下的 `feat/implement.md`、`refactor/checklist.yaml`）——仅硬编码相对路径、`assertPolicyAllowsWrite`
-   沙箱 fail-closed、**绝不触碰 `tasks/` 下任何历史产物**；修剪失败静默跳过，不影响面包屑注入。
+6. **技能由内置 provider 提供 + 废弃模板/旧副本自愈清理**：`apply()` 经
+   `registerBundledSkillProvider` 调 `ctx.skills.registerProvider` 注册 16 个
+   `dsh-trellis-sun-*` 技能（`source: 'bundled'`、`rank: 600`、`resourceBase` 指向包内
+   `skills/`），`list` 只读 frontmatter、`get` 按需读正文；**正常轮次不得写项目
+   `.agents/skills/`**。pre-step 的 `migrateProjectSkillCopies` 仅在存在
+   `.agents/skills/.trellis-version` 标记时删除旧版复制的官方技能目录、`_templates/` 与
+   marker（自定义技能保留）；无标记不动任何内容。另每轮清理项目级残留废弃模板
+   （`DEPRECATED_PROJECT_TEMPLATES`：`.agents/skills/_templates/` 与 `.trellis/templates/`
+   下的 `feat/implement.md`、`refactor/checklist.yaml`）——仅硬编码相对路径、
+   `assertPolicyAllowsWrite` 沙箱 fail-closed、**绝不触碰 `tasks/` 下任何历史产物**；
+   迁移/修剪失败静默跳过，不影响面包屑注入。旧 `--reseed` 兼容为旧副本清理入口（不再复制）。
 
 7. **工程规范索引（`trellis:spec-index`）＝ 免 workflow.md 的 spec 注入通道**（feat-10-22 沉淀）：
    本插件不再创建或注入 `.trellis/workflow.md`（项目级 `[workflow-state:*]` 覆盖块**仍然读取**），

@@ -75,19 +75,19 @@ After installation, **restart the DSH service**.
 > **fully quit and relaunch the desktop app** (including the tray icon — confirm no
 > `DeepSeek Harness.exe` remains in Task Manager) for the change to take effect.
 
-> **After upgrading the plugin or editing its skills, the copies inside a project do not update by themselves.**
-> Seeding is gated on the project's `.agents/skills/.trellis-version` marker — an unchanged version is skipped
-> entirely (otherwise every startup would overwrite the tree). So after swapping the package or changing
-> `skills/**`, pick one:
+> **Bundled skills are now served by a built-in provider and are no longer copied into projects.** The 16
+> `dsh-trellis-sun-*` skills are exposed through `ctx.skills.registerProvider` straight from the package's
+> `skills/` folder; after upgrading the package or editing `skills/**`, just restart the host — no version bump
+> or re-seeding is needed. Official copies left in `.agents/skills/`, plus `_templates/` and the
+> `.trellis-version` marker, are cleaned up automatically on the first turn of an affected project
+> (custom user skills are preserved).
 >
 > ```sh
-> # A) force a re-seed into one project (overwrites same-named skills/templates, prunes retired ones)
+> # optional: clean legacy copies in one project (compatibility flag; never copies skills; --dry-run previews)
 > node scripts/install.mjs --reseed --project <project root>
-> # preview the change set first: append --dry-run
 > ```
 >
-> B) bump `package.json`'s version and restart the host — already-seeded projects then take the overwrite
-> branch. `--reseed` cannot be combined with `--uninstall` / `--fix-deps` / `--patch-harness` / `--auto`.
+> `--reseed` cannot be combined with `--uninstall` / `--fix-deps` / `--patch-harness` / `--auto`.
 
 > **Version compatibility**: the `@deepseek-ai/dsh-*` peer ranges a plugin declares must cover
 > the running DSH version. DSH validates those ranges both in the install preflight (before pnpm
@@ -107,9 +107,9 @@ By default, the plugin will not intercept any unconfigured workspaces. Add your 
 1. Open the DSH Web UI, click the **Plugins** icon on the left sidebar, and click **dsh-trellis-sun** under the **Installed** tab to enter its detail page (the configuration form is rendered directly on the top-level plugin detail page, without needing to expand "Included Components");
 2. Under **Allowed Projects (allowlist)**, add the absolute path of your workspace root directory — either type it manually or click **Browse…** to pick a folder via the system folder picker, then click Save (hot-reloaded).
 
-> **Nested projects need their own entry**: a session belongs to the **deepest registered root** that covers it (longest-prefix match, independent of list order — see [#7](https://github.com/SuperSun0331/dsh-trellis-sun/issues/7)). A sub-project such as `<root>/app` that is not registered separately is owned by the parent root: it reads the parent's `.trellis` and provisions skills there. When such an entry is missing, the plugin says so once (one `console.warn` plus one breadcrumb line, **without changing ownership**).
+> **Nested projects need their own entry**: a session belongs to the **deepest registered root** that covers it (longest-prefix match, independent of list order — see [#7](https://github.com/SuperSun0331/dsh-trellis-sun/issues/7)). A sub-project such as `<root>/app` that is not registered separately is owned by the parent root: it reads the parent's `.trellis` (and legacy versions copied skills there). When such an entry is missing, the plugin says so once (one `console.warn` plus one breadcrumb line, **without changing ownership**).
 
-> **The list lives outside the repository — remember to migrate it**: `allowlist` only exists in `<DSH_HOME>/profiles/desktop/cordis.patch.yml` and is not version-controlled. When moving to another machine or reinstalling, copy it over by hand; a missing entry never reports anything, it simply provisions nothing.
+> **The list lives outside the repository — remember to migrate it**: `allowlist` only exists in `<DSH_HOME>/profiles/desktop/cordis.patch.yml` and is not version-controlled. When moving to another machine or reinstalling, copy it over by hand; a missing entry never reports anything, it simply has no effect.
 
 > **Dead entries and the audit**: deleted worktrees and moved projects leave stale entries behind. The `dsh_trellis_sun_state` tool reports `allowlist: { total, missing, untracked, suggestion }` — `missing` means the directory is gone, `untracked` means it exists without a `.trellis` directory. The plugin also warns once for each kind at mount (warn only: mounting is never blocked and nothing is cleaned up automatically). When the current cwd is an **unregistered** Trellis project, `suggestion` hands you a paste-ready entry — `      - 'C:/path/to/project'` — to append under `allowlist:` at the same indentation. The plugin **never** writes that config for you and **never** discovers new roots on its own.
 
@@ -322,7 +322,7 @@ dsh-trellis-sun/
 ├── lib/
 │   ├── index.js            # Plugin entry: registers pre-step hooks, tool filtering, and API routes
 │   ├── task.js             # Task engine: step state machine, verification gates, and audits
-│   ├── skills.js           # Skills provider: provisions workflow skills and artifact templates, prunes retired templates
+│   ├── skills.js           # Built-in skill provider (ctx.skills.registerProvider) + legacy copy/template migration
 │   ├── breadcrumb.js       # Context builder: extracts focused steps and formats prompts
 │   ├── readonly.js         # Authorization logic: undecided / planning / authorized states
 │   ├── spec.js             # Spec index: reads the .trellis/doc.json files whitelist and injects bodies within budget
@@ -338,7 +338,7 @@ dsh-trellis-sun/
 │   ├── trust.js            # Local browser-trust fence for the Web read-only API (not an auth layer)
 │   └── types/index.d.ts    # TypeScript type definitions
 ├── scripts/
-│   ├── install.mjs         # Install/wiring CLI: --reseed, --project, --fix-deps, --patch-harness
+│   ├── install.mjs         # Install/wiring CLI: --reseed (legacy cleanup), --project, --fix-deps, --patch-harness
 │   └── extract-changelog.mjs  # Extracts one release's bilingual body from CHANGELOG
 ├── skills/                 # 16 bundled workflow skills + _templates/ (stage templates, work-types, graph-queries and doc-review protocols)
 ├── docs/images/            # Screenshots and architecture diagrams

@@ -17,7 +17,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { buildRow, nodeFsFileSystem, parseArgs, reseedProjectSkills } from '../scripts/install.mjs'
-import { PACKAGE_VERSION, VERSION_FILE_NAME } from '../lib/skills.js'
+import { VERSION_FILE_NAME } from '../lib/skills.js'
 
 /** The only escapes the installer emits, applied the way YAML would. */
 function yamlUnquote(quoted) {
@@ -83,15 +83,14 @@ test('buildRow omits config keys that were not supplied', () => {
 })
 
 // ---------------------------------------------------------------------------
-// --reseed: the explicit entry point for project-level skill provisioning.
+// --reseed: compatibility entry point for legacy project skill-copy cleanup.
 //
-// Provisioning is version-gated (equal version -> skip, zero writes), so a
-// skill-text fix that ships without a version bump never reaches an installed
-// project. `--reseed` reuses lib/skills.js `ensureProjectSkills` with force, so
-// there is no second provisioning logic to drift. These tests pin that reuse.
+// Skills are served by the built-in provider now. `--reseed` reuses
+// lib/skills.js `migrateProjectSkillCopies`, so the CLI and runtime cleanup
+// paths cannot diverge into two deletion logics.
 // ---------------------------------------------------------------------------
 
-/** A project that already carries stale skill text plus a 1.1.0 marker. */
+/** A legacy project that carries an official skill copy plus a 1.1.0 marker. */
 function staleProject() {
   const root = mkdtempSync(path.join(tmpdir(), 'trellis-reseed-'))
   const skillsDir = path.join(root, '.agents', 'skills')
@@ -104,36 +103,38 @@ function staleProject() {
   return { root, skillsDir, staleFile, versionFile }
 }
 
-test('reseedProjectSkills overwrites stale skill text and stamps the package version', async () => {
+test('reseedProjectSkills removes legacy copies instead of copying skills', async () => {
   const { root, skillsDir, staleFile, versionFile } = staleProject()
 
   const res = await reseedProjectSkills(root)
 
   assert.equal(res.ok, true)
-  assert.deepEqual(res.result.present, [], 'force must leave nothing on the skip path')
-  assert.ok(res.result.updated.includes('dsh-trellis-sun-finish-work'))
-  assert.notEqual(readFileSync(staleFile, 'utf8'), 'stale skill text')
-  assert.equal(readFileSync(versionFile, 'utf8').trim(), PACKAGE_VERSION)
-  assert.ok(existsSync(path.join(skillsDir, '_templates', 'feat', 'spec-delta.md')))
+  assert.equal(res.result.migrated, true)
+  assert.ok(res.result.pruned.some((p) => p.replace(/\\/g, '/') === '.agents/skills/dsh-trellis-sun-finish-work'))
+  assert.equal(existsSync(staleFile), false)
+  assert.equal(existsSync(versionFile), false)
+  assert.equal(existsSync(path.join(skillsDir, '_templates')), false)
+  assert.equal(existsSync(path.join(skillsDir, 'dsh-trellis-sun-feat')), false)
+  assert.match(res.message, /内置 provider/)
 })
 
-test('reseed --dry-run reports the work without writing anything', async () => {
+test('reseed --dry-run reports legacy cleanup without deleting anything', async () => {
   const { root, staleFile, versionFile } = staleProject()
 
   const res = await reseedProjectSkills(root, { dryRun: true })
 
   assert.equal(res.ok, true)
-  assert.ok(res.result.updated.includes('dsh-trellis-sun-finish-work'), 'the stale skill is on the update path')
-  assert.ok(res.result.copied.includes('dsh-trellis-sun-feat'), 'missing skills are still provisioned')
+  assert.equal(res.result.migrated, true)
+  assert.ok(res.result.pruned.includes(path.join('.agents', 'skills', 'dsh-trellis-sun-finish-work')))
   assert.match(res.message, /^\[dry-run\] /)
-  assert.equal(readFileSync(staleFile, 'utf8'), 'stale skill text', 'dry-run must not overwrite')
-  assert.equal(readFileSync(versionFile, 'utf8').trim(), '1.1.0', 'dry-run must not bump the marker')
+  assert.equal(readFileSync(staleFile, 'utf8'), 'stale skill text', 'dry-run must not delete the legacy copy')
+  assert.equal(readFileSync(versionFile, 'utf8').trim(), '1.1.0', 'dry-run must not remove the marker')
 })
 
 test('reseed --dry-run must not prune deprecated templates either', async () => {
   // The prune uses a bare node:fs unlink, which a write-suppressing adapter
-  // cannot intercept — so `dryRun` has to be threaded into ensureProjectSkills
-  // itself. Without it a "preview" would silently delete files.
+  // cannot intercept — so `dryRun` has to be threaded into
+  // migrateProjectSkillCopies itself. Without it a "preview" would silently delete files.
   const root = mkdtempSync(path.join(tmpdir(), 'trellis-reseed-prune-'))
   const deprecated = path.join(root, '.agents', 'skills', '_templates', 'feat', 'implement.md')
   mkdirSync(path.dirname(deprecated), { recursive: true })
@@ -150,14 +151,14 @@ test('reseed --dry-run must not prune deprecated templates either', async () => 
   assert.equal(existsSync(deprecated), false, 'a real reseed prunes it')
 })
 
-test('reseed provisions a project that has no .agents/skills yet', async () => {
+test('reseed leaves a fresh project without .agents/skills untouched', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'trellis-reseed-fresh-'))
 
   const res = await reseedProjectSkills(root)
 
   assert.equal(res.ok, true)
-  assert.ok(res.result.copied.includes('dsh-trellis-sun-feat'))
-  assert.ok(existsSync(path.join(root, '.agents', 'skills', VERSION_FILE_NAME)))
+  assert.equal(res.result.migrated, false)
+  assert.equal(existsSync(path.join(root, '.agents')), false)
 })
 
 test('reseed refuses a project root that does not exist', async () => {
@@ -230,11 +231,18 @@ function skipIfNoSpawn(res) {
 
 test('the --reseed CLI path runs without any profile', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'trellis-cli-reseed-'))
+  const skillsDir = path.join(root, '.agents', 'skills')
+  const legacyDir = path.join(skillsDir, 'dsh-trellis-sun-feat')
+  mkdirSync(legacyDir, { recursive: true })
+  writeFileSync(path.join(legacyDir, 'SKILL.md'), 'legacy copy')
+  const marker = path.join(skillsDir, VERSION_FILE_NAME)
+  writeFileSync(marker, '1.1.0')
   const { res, cwd } = runInstaller(['--reseed', '--project', root])
   if (skipIfNoSpawn(res)) return
 
   assert.equal(res.status, 0, 'reseed must not need or reject a profile')
-  assert.equal(readFileSync(path.join(root, '.agents', 'skills', VERSION_FILE_NAME), 'utf8').trim(), PACKAGE_VERSION)
+  assert.equal(existsSync(legacyDir), false)
+  assert.equal(existsSync(marker), false)
   assert.deepEqual(readdirSync(cwd), [], 'cwd must be untouched')
 })
 

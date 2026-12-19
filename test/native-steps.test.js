@@ -21,7 +21,13 @@ import {
   buildBreadcrumbMessage,
 } from '../lib/breadcrumb.js'
 import { assertSafeArtifactPath, ALLOWED_ARTIFACTS, updateTaskArtifact } from '../lib/artifact.js'
-import { ensureProjectSkills, pruneDeprecatedProjectTemplates, DEPRECATED_PROJECT_TEMPLATES, PACKAGE_VERSION, VERSION_FILE_NAME } from '../lib/skills.js'
+import {
+  DEPRECATED_PROJECT_TEMPLATES,
+  VERSION_FILE_NAME,
+  migrateProjectSkillCopies,
+  pruneDeprecatedProjectTemplates,
+  readPackagedSkill,
+} from '../lib/skills.js'
 import { composeBreadcrumb, SLUG_CHARSET, validateSlug } from '../lib/state.js'
 import { validateArchiveArgs } from '../lib/archive.js'
 
@@ -644,67 +650,83 @@ test('pruneDeprecatedProjectTemplates removes legacy templates and keeps other f
   }
 })
 
-test('ensureProjectSkills prunes deprecated templates after provisioning', async () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'trellis-provision-'))
+test('migrateProjectSkillCopies removes legacy official copies but keeps user skills', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'trellis-migrate-'))
   try {
     const fs = mockFs(root)
-    // Simulate a stale project copy of the deprecated skill template.
-    const stale = path.join(root, '.agents', 'skills', '_templates', 'refactor', 'checklist.yaml')
-    mkdirSync(path.dirname(stale), { recursive: true })
-    writeFileSync(stale, 'steps:\n')
+    const skillsDir = path.join(root, '.agents', 'skills')
+    // Simulate a pre-provider install: marker + official dirs + shared templates.
+    mkdirSync(path.join(skillsDir, 'dsh-trellis-sun-feat'), { recursive: true })
+    writeFileSync(path.join(skillsDir, 'dsh-trellis-sun-feat', 'SKILL.md'), 'old feat')
+    mkdirSync(path.join(skillsDir, 'dsh-trellis-sun-start'), { recursive: true })
+    writeFileSync(path.join(skillsDir, 'dsh-trellis-sun-start', 'SKILL.md'), 'old start')
+    mkdirSync(path.join(skillsDir, '_templates', 'feat'), { recursive: true })
+    writeFileSync(path.join(skillsDir, '_templates', 'feat', 'prd.md'), 'old prd')
+    writeFileSync(path.join(skillsDir, VERSION_FILE_NAME), '0.5.1')
+    // A user-created custom skill must survive.
+    mkdirSync(path.join(skillsDir, 'my-custom-skill'), { recursive: true })
+    writeFileSync(path.join(skillsDir, 'my-custom-skill', 'SKILL.md'), 'custom')
 
-    const res = await ensureProjectSkills(fs, root)
-    assert.ok(Array.isArray(res.copied))
-    assert.throws(() => statSync(stale))
+    const res = await migrateProjectSkillCopies(fs, root)
+    assert.equal(res.migrated, true)
+    assert.ok(res.pruned.some((p) => p.replace(/\\/g, '/') === '.agents/skills/dsh-trellis-sun-feat'))
+    assert.throws(() => statSync(path.join(skillsDir, 'dsh-trellis-sun-feat')))
+    assert.throws(() => statSync(path.join(skillsDir, 'dsh-trellis-sun-start')))
+    assert.throws(() => statSync(path.join(skillsDir, '_templates')))
+    assert.throws(() => statSync(path.join(skillsDir, VERSION_FILE_NAME)))
+    assert.equal(readFileSync(path.join(skillsDir, 'my-custom-skill', 'SKILL.md'), 'utf8'), 'custom')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 
-test('ensureProjectSkills auto-updates bundled skills on plugin version upgrade', async () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'trellis-version-sync-'))
+test('migrateProjectSkillCopies leaves a user skill folder alone without the marker', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'trellis-migrate-nomarker-'))
   try {
-    const fs = mockFs(root)
+    const skillsDir = path.join(root, '.agents', 'skills')
+    mkdirSync(path.join(skillsDir, 'dsh-trellis-sun-feat'), { recursive: true })
+    writeFileSync(path.join(skillsDir, 'dsh-trellis-sun-feat', 'SKILL.md'), 'maybe a user copy')
 
-    // 1. Initial provisioning
-    const initRes = await ensureProjectSkills(fs, root)
-    assert.ok(initRes.copied.length > 0)
-    assert.equal(initRes.updated.length, 0)
-    assert.equal(initRes.version, PACKAGE_VERSION)
+    const res = await migrateProjectSkillCopies(mockFs(root), root)
+    assert.equal(res.migrated, false)
+    assert.equal(readFileSync(path.join(skillsDir, 'dsh-trellis-sun-feat', 'SKILL.md'), 'utf8'), 'maybe a user copy')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
 
-    const versionFile = path.join(root, '.agents', 'skills', VERSION_FILE_NAME)
-    assert.equal(readFileSync(versionFile, 'utf8').trim(), PACKAGE_VERSION)
+test('migrateProjectSkillCopies dryRun reports legacy copies without deleting', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'trellis-migrate-dry-'))
+  try {
+    const skillsDir = path.join(root, '.agents', 'skills')
+    mkdirSync(path.join(skillsDir, 'dsh-trellis-sun-feat'), { recursive: true })
+    writeFileSync(path.join(skillsDir, 'dsh-trellis-sun-feat', 'SKILL.md'), 'old')
+    writeFileSync(path.join(skillsDir, VERSION_FILE_NAME), '1.1.0')
 
-    // 2. Re-run with same version: presence check skips, no writes
-    const sameRes = await ensureProjectSkills(fs, root)
-    assert.equal(sameRes.copied.length, 0)
-    assert.equal(sameRes.updated.length, 0)
-    assert.ok(sameRes.present.length > 0)
+    const res = await migrateProjectSkillCopies(mockFs(root), root, { dryRun: true })
+    assert.equal(res.migrated, true)
+    assert.ok(res.pruned.includes(path.join('.agents', 'skills', 'dsh-trellis-sun-feat')))
+    assert.ok(res.pruned.includes(path.join('.agents', 'skills', VERSION_FILE_NAME)))
+    assert.equal(readFileSync(path.join(skillsDir, 'dsh-trellis-sun-feat', 'SKILL.md'), 'utf8'), 'old')
+    assert.equal(readFileSync(path.join(skillsDir, VERSION_FILE_NAME), 'utf8'), '1.1.0')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
 
-    // 3. User custom skill should be preserved
-    const customSkillDir = path.join(root, '.agents', 'skills', 'my-custom-skill')
-    mkdirSync(customSkillDir, { recursive: true })
-    const customSkillFile = path.join(customSkillDir, 'SKILL.md')
-    writeFileSync(customSkillFile, 'custom skill content')
+test('migrateProjectSkillCopies skips legacy deletion under read-only policy', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'trellis-migrate-ro-'))
+  try {
+    const skillsDir = path.join(root, '.agents', 'skills')
+    mkdirSync(path.join(skillsDir, 'dsh-trellis-sun-feat'), { recursive: true })
+    const file = path.join(skillsDir, 'dsh-trellis-sun-feat', 'SKILL.md')
+    writeFileSync(file, 'old')
+    writeFileSync(path.join(skillsDir, VERSION_FILE_NAME), '1.1.0')
 
-    // 4. Simulate a stale project version with modified skill content
-    const featSkillFile = path.join(root, '.agents', 'skills', 'dsh-trellis-sun-feat', 'SKILL.md')
-    writeFileSync(featSkillFile, 'stale outdated feat skill content')
-    writeFileSync(versionFile, '0.1.0') // older version
-
-    // 5. Run ensureProjectSkills — should trigger auto-upgrade
-    const upgradeRes = await ensureProjectSkills(fs, root)
-    assert.ok(upgradeRes.updated.includes('dsh-trellis-sun-feat'))
-    assert.equal(upgradeRes.version, PACKAGE_VERSION)
-    assert.equal(readFileSync(versionFile, 'utf8').trim(), PACKAGE_VERSION)
-
-    // Verify official skill was overwritten with latest packaged content
-    const updatedFeatContent = readFileSync(featSkillFile, 'utf8')
-    assert.notEqual(updatedFeatContent, 'stale outdated feat skill content')
-    assert.ok(updatedFeatContent.includes('dsh-trellis-sun-feat'))
-
-    // Verify user custom skill remains completely untouched
-    assert.equal(readFileSync(customSkillFile, 'utf8'), 'custom skill content')
+    const res = await migrateProjectSkillCopies(mockFs(root), root, { sandboxPolicy: { mode: 'read-only' } })
+    assert.equal(res.migrated, false)
+    assert.ok(res.skipped.length > 0)
+    assert.equal(readFileSync(file, 'utf8'), 'old')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -807,28 +829,13 @@ test('formatStepReminder stays a single short line (no spec block on dedup)', ()
   assert.doesNotMatch(reminder, /\.trellis\/doc\.json/)
   assert.equal(reminder.split('\n').length, 1)
 })
-test('ensureProjectSkills ships and upgrades the bootstrap migration contract', async () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'trellis-bootstrap-sync-'))
-  try {
-    const fs = mockFs(root)
-    const res = await ensureProjectSkills(fs, root)
-    assert.ok(res.copied.includes('dsh-trellis-sun-spec-bootstrap'))
-
-    const skillFile = path.join(root, '.agents', 'skills', 'dsh-trellis-sun-spec-bootstrap', 'SKILL.md')
-    const shipped = readFileSync(skillFile, 'utf8')
-    assert.match(shipped, /迁移分支/)
-    assert.match(shipped, /初始化分支/)
-    assert.match(shipped, /\.trellis\/doc\.json/)
-    assert.match(shipped, /files/)
-
-    writeFileSync(skillFile, 'stale bootstrap without migration')
-    writeFileSync(path.join(root, '.agents', 'skills', VERSION_FILE_NAME), '0.1.0')
-    const upgraded = await ensureProjectSkills(fs, root)
-    assert.ok(upgraded.updated.includes('dsh-trellis-sun-spec-bootstrap'))
-    assert.match(readFileSync(skillFile, 'utf8'), /迁移分支/)
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
+test('packaged spec-bootstrap skill keeps the migration contract', () => {
+  const skill = readPackagedSkill('dsh-trellis-sun-spec-bootstrap')
+  assert.equal(skill.error, undefined)
+  assert.match(skill.content, /迁移分支/)
+  assert.match(skill.content, /初始化分支/)
+  assert.match(skill.content, /\.trellis\/doc\.json/)
+  assert.match(skill.content, /files/)
 })
 
 // ---------------------------------------------------------------------------

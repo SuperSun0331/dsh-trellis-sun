@@ -38,16 +38,16 @@
  * want the idempotent path and quietly no-op when no profile matches; it is
  * skipped entirely when `TRELLIS_SKIP_AUTO=1`.
  *
- * Project-level skill provisioning is a separate, session-time concern
- * (lib/skills.js). `--reseed` forces it from the CLI; see the reseed section
- * below.
+ * Bundled skills are served by the plugin's built-in provider (lib/skills.js)
+ * and are no longer copied into projects. `--reseed` is kept as a compatibility
+ * entry point for cleaning up legacy project copies; see the section below.
  */
 
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { ensureProjectSkills } from '../lib/skills.js'
+import { migrateProjectSkillCopies } from '../lib/skills.js'
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PLUGIN_ID = 'dsh-trellis-sun'
@@ -155,10 +155,11 @@ dsh-trellis-sun 注入层一键安装器
   --dry-run             只预览将发生的改动，不写盘
   --uninstall           一步卸载：配置行 + 依赖 junction + package.json 依赖项
   --fix-deps            清理 package.json 中指向不存在路径的 trellis link 依赖
-  --reseed              强制把包内技能重新播种到项目 .agents/skills（覆写同名技能、
-                        更新 .trellis-version、清理废弃模板）；**会写入目标目录**，
+  --reseed              兼容入口：清理旧版复制到项目 .agents/skills 的官方技能副本
+                        与 .trellis-version 标记（技能已改为内置 provider，不再复制；
+                        无标记的项目不动，保留用户自建技能）；**会删除目标目录旧副本**，
                         与 profile 接线无关，不能与 --uninstall / --fix-deps /
-                        --patch-harness / --auto 同时使用
+                         --patch-harness / --auto 同时使用
   --project <dir>       --reseed 的目标项目根（默认 cwd）
   -h, --help            显示本帮助
 
@@ -573,15 +574,13 @@ function removeTrellisDeps(profileDir, dryRun) {
 }
 
 // ---------------------------------------------------------------------------
-// project-level skill reseeding (--reseed)
+// legacy project skill-copy cleanup (--reseed 兼容入口)
 //
-// Provisioning normally happens at session start (lib/skills.js
-// ensureProjectSkills) and only rewrites when the project's `.trellis-version`
-// differs from the package version. That leaves no explicit way to force it —
-// e.g. to repair a marker that is ahead, or to verify a skill-text change
-// before the version bump lands. `--reseed` reuses the *same* implementation
-// through a node:fs FileSystem adapter, so the install-time and runtime entry
-// points can never diverge into two provisioning logics.
+// Skills are now registered as a built-in provider (lib/skills.js) and never
+// copied into the workspace. Older installs left official copies plus a
+// `.trellis-version` marker in `.agents/skills/`; `--reseed` reuses the same
+// `migrateProjectSkillCopies` implementation through a node:fs FileSystem
+// adapter so the install-time and runtime cleanup paths cannot diverge.
 // ---------------------------------------------------------------------------
 
 /** Minimal `ctx.fs`-shaped adapter over node:fs (the surface skills.js uses). */
@@ -606,7 +605,7 @@ function nodeFsFileSystem({ dryRun = false } = {}) {
 }
 
 /**
- * Force-provision the bundled skills into a project's `.agents/skills`.
+ * Clean up legacy bundled-skill copies from a project's `.agents/skills`.
  * @param {string} projectRoot project root (default: cwd at the CLI).
  * @param {{ dryRun?: boolean }} [opts]
  * @returns {Promise<{ ok: boolean, message: string, result?: object }>}
@@ -615,17 +614,15 @@ async function reseedProjectSkills(projectRoot, { dryRun = false } = {}) {
   const root = path.resolve(projectRoot)
   if (!fs.existsSync(root)) return { ok: false, message: `项目目录不存在: ${root}` }
   if (!fs.statSync(root).isDirectory()) return { ok: false, message: `项目根不是目录: ${root}` }
-  const result = await ensureProjectSkills(nodeFsFileSystem({ dryRun }), root, { force: true, dryRun })
+  const result = await migrateProjectSkillCopies(nodeFsFileSystem({ dryRun }), root, { dryRun })
   const tag = dryRun ? '[dry-run] ' : ''
   const list = (names) => (names.length ? names.join(', ') : '（无）')
   const message = [
     `${tag}项目:     ${root}`,
     `${tag}技能目录: ${path.join(root, '.agents', 'skills')}`,
-    `${tag}目标版本: ${result.version}`,
-    `${tag}新增:     ${list(result.copied)}`,
-    `${tag}覆写:     ${list(result.updated)}`,
-    `${tag}保留:     ${result.present.length} 个（force 下应为 0）`,
+    `${tag}技能模式: 内置 provider（不再向项目复制技能）`,
     `${tag}清理:     ${list(result.pruned)}`,
+    `${tag}跳过:     ${list(result.skipped)}`,
   ].join('\n')
   return { ok: true, message, result }
 }

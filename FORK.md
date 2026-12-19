@@ -3,19 +3,19 @@
 - **上游**：`@banana-peeljj12/dsh-trellis` v0.5.1（[1264459640/dsh-trellis](https://github.com/1264459640/dsh-trellis)）
 - **本仓库**：`dsh-trellis-sun`（[SuperSun0331/dsh-trellis-sun](https://github.com/SuperSun0331/dsh-trellis-sun)）
 
-取 banana 为主线的原因：它是按 DSH 原生机制（loader 条目、pre-step 钩子、`configForms`、`dsh-skill-filesystem`）重写的一版，对现版本 DSH 的对接面最完整；上游 0.2.0-rc.2 的基线需要抬到 0.2.2-rc.5。
+取 banana 为主线的原因：它是按 DSH 原生机制（loader 条目、pre-step 钩子、`configForms`、内置 skill provider）重写的一版，对现版本 DSH 的对接面最完整；上游 0.2.0-rc.2 的基线已抬到 DSH 0.3.0-rc.4 / Cordis 4.2.1。
 
 本文只记录**分叉后**的改动；分叉前的历史见 `CHANGELOG.md` 与上游仓库。
 
-## 1. 对齐 DSH 0.2.2-rc.5 / Cordis 4.1.0
+## 1. 对齐 DSH 0.3.0-rc.4 / Cordis 4.2.1
 
 | 项 | 上游 (v0.5.1) | 本仓库 |
 | --- | --- | --- |
-| `devDependencies` | `@deepseek-ai/dsh-*` 0.2.0-rc.2 | 0.2.2-rc.5 |
-| Cordis | 隐含 4.0.x | 4.1.0（显式 devDep） |
-| `peerDependencies` | 未声明 DSH（隐式为基线） | 显式 `>=0.2.2-rc.5 <0.3.0-0` |
-| `engines` | 无 `dsh` 字段 | `dsh: ">=0.2.2-rc.5 <0.3.0-0"` + `node: ">=20"` |
-| Schemastery | 3.18.4 | 3.19.0 |
+| `devDependencies` | `@deepseek-ai/dsh-*` 0.2.0-rc.2 | 0.3.0-rc.4 |
+| Cordis | 隐含 4.0.x | 4.2.1（显式 devDep） |
+| `peerDependencies` | 未声明 DSH（隐式为基线） | 显式 `>=0.2.2-rc.5 <0.4.0-0`（仍兼容 0.2.2+） |
+| `engines` | 无 `dsh` 字段 | `dsh: ">=0.2.2-rc.5 <0.4.0-0"` + `node: "^24.22.3 \|\| >=26.13.1"` |
+| Schemastery | 3.18.4 | 3.20.1 |
 | `peerDependenciesMeta` | 仅 `dsh-settings` optional | 8 条全部 optional（宿主提供） |
 
 **唯一一处 breaking change**：Cordis 4.1.0 的 `waterfall` 改写了尾参语义——fallback 不再收到
@@ -35,13 +35,20 @@ dispatch 参数，而是被裸调用。`test/doc-config-route.test.js` 里的 6 
 每轮根据授权状态重新推导 deny 列表，先撤旧掩码再上新掩码；未知/scope-local 工具名会被过滤掉，
 因为 `restrict()` 遇到不认识的全局工具名会直接抛错。`system-prompt/assemble` 仍保留 section 级裁剪与只读指令注入。
 
+**DSH 0.3 适配补丁**：0.3 移除了 `ctx.tools.definitions()`，旧求交逻辑会得到空 deny 并静默跳过
+`restrict()`；现改为旧宿主有 `definitions()` 才求交、0.3 直接下发 deny（0.3 `restrict({ deny })`
+接受任意工具名）。0.2.2-alpha.2 起默认启用的 `apply_patch` 已纳入两个只读 deny 集；
+`agent/pre-step` 展开原 decision 以保留 `startsRequestSeries`；`system-prompt/assemble` 优先读
+`context.agent` / `context.session`，仅在缺失时回退 `currentInitiator()`。
+
 **peer 全部标记 optional**：DSH 的 `@deepseek-ai/*` 由运行时宿主提供，profile 里通常
 `autoInstallPeers: false`，因此上游那 8 条非 optional 的 peer 声明会让每次
 `pnpm install` 都报一屏 `missing peer`。平台侧同类插件（`dsh-trellis` 0.1.25）把 peers
 全标 optional 就是为了这个。实测：标完之后 `pnpm peers check` 输出
 `No peer dependency issues found`。
 
-证据：整套 317 个测试在 0.2.2-rc.5 / Cordis 4.1.0 上全绿。
+证据：整套测试在 DSH 0.3.0-rc.4 / Cordis 4.2.1（以及兼容回归的 0.2.2-rc.5）上全绿；
+当前计数见 `npm test`（0.3 适配完成后 434 条）。
 
 ## 2. 身份
 
@@ -53,10 +60,11 @@ dispatch 参数，而是被裸调用。`test/doc-config-route.test.js` 里的 6 
 | CLI | `trellis-install` | `dsh-trellis-sun-install` |
 | 仓库 | `1264459640/dsh-trellis` | `SuperSun0331/dsh-trellis-sun` |
 
-**技能前缀不只是换个名字**：`lib/skills.js` 的 `ensureProjectSkills` 在版本变化时会
-**覆盖**它负责的技能目录。上游用 `trellis-*` 命名，一旦项目里已经有真正的 Trellis
-技能（`.agents/skills/trellis-*`），升级就会把它们替换成本插件的重写版。改成
-`dsh-trellis-sun-*` 之后两套技能可以并存，各自的目录互不相干。
+**技能前缀仍保留独立命名空间**：合并上游 `555d547` 后，`lib/skills.js` 改为通过
+`ctx.skills.registerProvider` 直接提供包内 16 个 `dsh-trellis-sun-*` 技能，不再向项目
+`.agents/skills/` 复制；旧版复制且带 `.trellis-version` 标记的官方副本由
+`migrateProjectSkillCopies` 自愈清理（保留用户技能），`--reseed` 保留为兼容清理入口。
+前缀避免与项目既有 Trellis 技能同名冲突。
 
 **刻意不改**的部分：
 
