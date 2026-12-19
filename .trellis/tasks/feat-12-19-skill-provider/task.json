@@ -1,0 +1,56 @@
+{
+  "title": "技能改为内置 provider（ctx.skills.registerProvider）并清理旧项目副本",
+  "status": "in_progress",
+  "work": {
+    "type": "feat",
+    "mode": "quick",
+    "stage": "check",
+    "execution_lane": "quick"
+  },
+  "description": "合并上游 555d547 架构：16 个 dsh-trellis-sun-* 技能通过 ctx.skills.registerProvider 直接从包内 skills/ 提供，不再写入项目 .agents/skills；旧项目带 .trellis-version 标记时自愈清理官方副本/共享模板/标记，保留用户技能；install.mjs --reseed 改为兼容清理入口；更新测试与文档。",
+  "steps": [
+    {
+      "id": "provider",
+      "title": "重写 lib/skills.js：内置 provider + 旧副本迁移",
+      "status": "completed",
+      "spec": "导出 parseSkillFrontmatter/readPackagedSkill/createBundledSkillProvider/registerBundledSkillProvider/migrateProjectSkillCopies/pruneDeprecatedProjectTemplates/SKILL_DIRS/skillsRoot/VERSION_FILE_NAME；保留 dryRun 与策略围栏",
+      "acceptance": [
+        "node --check lib/skills.js 通过",
+        "provider list 返回 16 个技能且 resourceBase 指向 skills/；migrate 有 marker 清官方副本保留自定义、无 marker/dryRun 不删"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "provider list 返回 16 技能、resourceBase=skills/、get 返回正文；migrate 测试覆盖 marker 清理/保留自定义/无 marker/dryRun/只读；node --check 通过"
+    },
+    {
+      "id": "integrate",
+      "title": "接入 apply/pre-step 与 install --reseed 兼容清理",
+      "status": "completed",
+      "spec": "lib/index.js apply 注册 provider、pre-step 调 migrate 并提示；scripts/install.mjs reseed 改调 migrateProjectSkillCopies，更新帮助与输出",
+      "acceptance": [
+        "node --check lib/index.js scripts/install.mjs 通过",
+        "正常 pre-step 不复制技能；旧项目迁移提示/清理生效"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "lib/index.js apply 注册 provider（test/skill-provider.test.js 真实 Cordis apply 通过）；pre-step 不写项目副本；install --reseed CLI 走迁移清理并通过；node --check"
+    },
+    {
+      "id": "tests",
+      "title": "更新契约测试与文档并全量验证",
+      "status": "completed",
+      "spec": "doc-review-seam/spec-delta-seam/native-steps/install tests 适配 provider/迁移；新增 skill-provider 测试；README/README_EN/FORK 文档同步",
+      "acceptance": [
+        "受影响的单测全绿",
+        "npm test 全部通过（>=426）",
+        "node --check 改动 JS 通过"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "受影响的 5 个测试文件 65 pass；npm test 434/434 通过；文档 README/README_EN/FORK 已同步"
+    }
+  ]
+}
