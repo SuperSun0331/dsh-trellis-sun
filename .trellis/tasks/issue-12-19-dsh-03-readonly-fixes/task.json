@@ -1,6 +1,6 @@
 {
   "title": "修 DSH 0.3 下只读保护失效、apply_patch 漏拦与 pre-step 丢失 startsRequestSeries",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "issue",
     "mode": "quick",
