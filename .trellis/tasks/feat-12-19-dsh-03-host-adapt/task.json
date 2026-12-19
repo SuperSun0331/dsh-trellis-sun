@@ -1,6 +1,6 @@
 {
   "title": "DSH 0.3 宿主适配：context.agent 优先 + 开发依赖/CI Node 对齐",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "quick",
