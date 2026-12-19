@@ -1,6 +1,6 @@
 {
   "title": "技能改为内置 provider（ctx.skills.registerProvider）并清理旧项目副本",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "quick",
