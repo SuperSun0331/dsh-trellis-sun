@@ -1,0 +1,11 @@
+{
+  "title": "增强父子任务支持（parentSlug + 归档/循环归一化 + 状态级联 + 折叠树 UI）",
+  "status": "in_progress",
+  "work": {
+    "type": "feat",
+    "mode": "quick",
+    "stage": "check",
+    "execution_lane": "quick"
+  },
+  "description": "合并上游 95599a2：task.json 单父 parentSlug create/update/read 全链路；board 归一化自引用/悬空/成环并保留归档父链接；task_update 子任务状态变更级联父任务 status/steps（已 completed 父不重写、归档父跳过）；Web 浮层与大看板父子树链式折叠、搜索强制展开、默认折叠与 aria 契约；补测试与文档/规范。"
+}
