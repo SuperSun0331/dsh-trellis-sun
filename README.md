@@ -17,7 +17,7 @@
 
 ---
 
-> **sun-Trellis 分支** — 本仓库 fork 自上游 `@banana-peeljj12/dsh-trellis` v0.5.1，主线跟随 DSH 0.3.0-rc.4 / Cordis 4.2.1（仍兼容 0.2.2-rc.5+ 的 peer 范围）。包名改为 `dsh-trellis-sun`，内置技能统一为 `dsh-trellis-sun-*`，内置工具统一为 `dsh_trellis_sun_*`，可与项目中已有的 Trellis 技能并存而不互相覆盖。与上游的差异清单见 [FORK.md](./FORK.md)。
+> **sun-Trellis 分支** — 本仓库 fork 自上游 `@banana-peeljj12/dsh-trellis` v0.5.1，主线跟随 DSH 0.4.0-rc.1 / Cordis 4.3.0（peer 范围仍覆盖 0.2.2-rc.5+ 与 0.3.x）。包名改为 `dsh-trellis-sun`，内置技能统一为 `dsh-trellis-sun-*`，内置工具统一为 `dsh_trellis_sun_*`，可与项目中已有的 Trellis 技能并存而不互相覆盖。与上游的差异清单见 [FORK.md](./FORK.md)。
 
 ## 项目简介
 
@@ -54,7 +54,7 @@
 
 ### 1. 安装插件
 
-确保环境 Node.js ≥ 24.22.3（DSH 0.3 的要求）。本分支通过 git 分发、**不发布到 npm**，因此用本地/克隆目录安装：
+确保环境 Node.js ≥ 24.22.3（DSH 0.3 / 0.4 的要求）。本分支通过 git 分发、**不发布到 npm**，因此用本地/克隆目录安装：
 
 ```sh
 git clone https://github.com/SuperSun0331/dsh-trellis-sun
@@ -91,7 +91,7 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 > `installation rejected` 并拒绝加载——这不是代码问题，而是声明问题：
 > 例如上游曾把 `^0.1.7-rc.1`（= `>=0.1.7-rc.1 <0.2.0-0`）留在 `0.2.0-rc.2` 运行时上，
 > 结果直接 `installation rejected`。升级 DSH 后若插件突然失效，请先核对 peer 范围。
-> 本仓库面向 **DSH 0.3.0-rc.4 / Cordis 4.2.1**（同时保留 DSH 0.2.2-rc.5+ 的 peer 兼容声明），
+> 本仓库面向 **DSH 0.4.0-rc.1 / Cordis 4.3.0**（peer 范围同时覆盖 DSH 0.2.2-rc.5+ 与 0.3.x），
 > 与上游的差异见 [FORK.md](./FORK.md)，上游 0.2.0-rc.2 的审计证据见
 > [`docs/ref/dsh-0.2.0-rc.2-audit.md`](docs/ref/dsh-0.2.0-rc.2-audit.md)。
 

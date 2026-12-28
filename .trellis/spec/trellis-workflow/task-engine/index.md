@@ -290,3 +290,9 @@
      不允许把坏配置写进项目。
    - 保存成功后必须失效 `trellis:spec-index` 的 TTL 缓存（`specIndexCache.delete(root)`），
      保证下一轮装配立即读到新配置。
+
+## DSH 0.4 兼容基线（feat-12-28-dsh-04-host-adapt 沉淀）
+
+- **版本声明与 devDependencies 同步**：`engines.dsh` 与六个 DSH peer 保持 `>=0.2.2-rc.5 <0.5.0-0`；devDependencies 对齐 DSH `0.4.0-rc.1`、Cordis `4.3.0`、Schemastery `3.21.0`。升级 DSH 时先对照官方 `docs/upgrade-guide` 命中插件使用面，再更新 `package.json` / `pnpm-lock.yaml`；不要用版本豁免冒充兼容。
+- **0.3 → 0.4 已知无破坏的接触面**：`system-prompt/assemble` 仍以 `context.agent` / `context.session` 提供上下文；`agent/pre-step` 仍允许展开 `decision` 保留 `startsRequestSeries`；`ctx.tools.restrict({ deny })` 仍接受尚未注册的工具名；`ctx.skills.registerProvider` 仍用 `list` / `get`；客户端 `plugins.bundle.config` / `conversation.session.header.utilities` / `conversation.input.dock` / `conversation.view` slot 与 `uiWorkspace.pickDirectory` / `sidebarRight.openResource` 仍在。不要为追版本删除这些兼容分支。
+- **0.4 新变化但不涉及本插件**：`agent/request-finish` 取代 `agent/request-error`、`ctx.agents.create` 取代 `ctx.agentLoop.create`、Workspace 环境 v3、辅助模型、`client-commands` / `input-trigger` 组合迁移、`@deepseek-ai/dsh-llm/types` 模块声明迁移（本包纯 JS，无 TS augmentation）。只有插件实际使用相关面时才迁移。

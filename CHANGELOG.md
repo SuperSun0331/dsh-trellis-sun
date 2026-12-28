@@ -12,6 +12,36 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 
 ---
 
+## 未发布（Unreleased） — 2026-12-28
+
+适配 **DSH 0.4.0-rc.1**：放宽 `engines.dsh` 与六个 DSH peer 上界到 `<0.5.0-0`，devDependencies 对齐 DSH 0.4.0-rc.1 / Cordis 4.3.0 / Schemastery 3.21.0，并补 0.4 版本声明与真实工具/消息工厂契约测试。官方 0.4 升级指南未命中本插件实际使用的宿主/客户端契约面，`lib/` 代码无改动；工作流与信息呈现不在本次范围。
+
+## 兼容性
+
+- **DSH 0.4 兼容范围**：`engines.dsh` 与六个 DSH peer 从 `<0.4.0-0` 放宽到 `<0.5.0-0`（下界保持 `>=0.2.2-rc.5`）；不申请版本豁免。
+- **测试依赖对齐**：DSH 相关包 `0.3.0-rc.4` → `0.4.0-rc.1`，Cordis `4.2.1` → `4.3.0`，Schemastery `3.20.1` → `3.21.0`；锁文件同步。
+
+## 测试
+
+- 新增 `test/dsh-04-compat.test.js`（4 条）：版本声明/已安装版本对齐、`defineTool` 与 `createUserMessage` 的真实 0.4 契约；全套测试 **450 pass / 0 fail / 0 skipped**。本机桌面宿主仍为 0.3.0-rc.5，未做真实 0.4 桌面冒烟。
+
+---
+
+## Unreleased — 2026-12-28
+
+Adapt to **DSH 0.4.0-rc.1**: widen `engines.dsh` and the six DSH peers to `<0.5.0-0`, align devDependencies with DSH 0.4.0-rc.1 / Cordis 4.3.0 / Schemastery 3.21.0, and add 0.4 version-declaration and real tool/message-factory contract tests. The official 0.4 upgrade guides hit no live host/client contract used by this plugin, so `lib/` is unchanged; workflow and presentation changes are out of scope.
+
+## Compatibility
+
+- **DSH 0.4 compatibility range**: `engines.dsh` and the six DSH peers move from `<0.4.0-0` to `<0.5.0-0` (floor remains `>=0.2.2-rc.5`); no version exemption is requested.
+- **Test dependency alignment**: DSH packages `0.3.0-rc.4` → `0.4.0-rc.1`, Cordis `4.2.1` → `4.3.0`, Schemastery `3.20.1` → `3.21.0`; the lockfile is synchronized.
+
+## Tests
+
+- New `test/dsh-04-compat.test.js` (4 cases): version declarations and installed versions, plus real 0.4 contracts for `defineTool` and `createUserMessage`. Full suite: **450 pass / 0 fail / 0 skipped**. The local desktop host remains 0.3.0-rc.5; no live 0.4 desktop smoke test was performed.
+
+---
+
 ## v1.3.2 — 2026-12-14
 
 面向 **DSH 0.3** 的兼容补丁：0.3 起 `AssembledSection.order` 变成必填项，且宿主**不再补默认值**，插件注入的两个 section 没带该字段，于是 `order: undefined` 一路写进 `SystemMessage.source.sections[]`，被会话的 lossless-JSON 校验拒掉——**带 Trellis 的项目在 0.3 上首轮就报错**。本版补上 `order`、把版本上界放宽到 `<0.4.0-0`，并给这两个注入点补了会真正转红的回归测试。**升级后每个已播种项目会在首轮会话重播技能副本**（版本号即内容指纹）。

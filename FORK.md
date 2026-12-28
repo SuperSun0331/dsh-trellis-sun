@@ -3,20 +3,29 @@
 - **上游**：`@banana-peeljj12/dsh-trellis` v0.5.1（[1264459640/dsh-trellis](https://github.com/1264459640/dsh-trellis)）
 - **本仓库**：`dsh-trellis-sun`（[SuperSun0331/dsh-trellis-sun](https://github.com/SuperSun0331/dsh-trellis-sun)）
 
-取 banana 为主线的原因：它是按 DSH 原生机制（loader 条目、pre-step 钩子、`configForms`、内置 skill provider）重写的一版，对现版本 DSH 的对接面最完整；上游 0.2.0-rc.2 的基线已抬到 DSH 0.3.0-rc.4 / Cordis 4.2.1。
+取 banana 为主线的原因：它是按 DSH 原生机制（loader 条目、pre-step 钩子、`configForms`、内置 skill provider）重写的一版，对现版本 DSH 的对接面最完整；上游 0.2.0-rc.2 的基线已抬到 DSH 0.4.0-rc.1 / Cordis 4.3.0（保留 0.2.2-rc.5+ 与 0.3.x 的兼容声明）。
 
 本文只记录**分叉后**的改动；分叉前的历史见 `CHANGELOG.md` 与上游仓库。
 
-## 1. 对齐 DSH 0.3.0-rc.4 / Cordis 4.2.1
+## 1. 对齐 DSH 0.4.0-rc.1 / Cordis 4.3.0（兼容 0.3.x / 0.2.2-rc.5+）
 
 | 项 | 上游 (v0.5.1) | 本仓库 |
 | --- | --- | --- |
-| `devDependencies` | `@deepseek-ai/dsh-*` 0.2.0-rc.2 | 0.3.0-rc.4 |
-| Cordis | 隐含 4.0.x | 4.2.1（显式 devDep） |
-| `peerDependencies` | 未声明 DSH（隐式为基线） | 显式 `>=0.2.2-rc.5 <0.4.0-0`（仍兼容 0.2.2+） |
-| `engines` | 无 `dsh` 字段 | `dsh: ">=0.2.2-rc.5 <0.4.0-0"` + `node: "^24.22.3 \|\| >=26.13.1"` |
-| Schemastery | 3.18.4 | 3.20.1 |
+| `devDependencies` | `@deepseek-ai/dsh-*` 0.2.0-rc.2 | 0.4.0-rc.1 |
+| Cordis | 隐含 4.0.x | 4.3.0（显式 devDep） |
+| `peerDependencies` | 未声明 DSH（隐式为基线） | 显式 `>=0.2.2-rc.5 <0.5.0-0`（兼容 0.2.2+ 与 0.3.x） |
+| `engines` | 无 `dsh` 字段 | `dsh: ">=0.2.2-rc.5 <0.5.0-0"` + `node: "^24.22.3 \|\| >=26.13.1"` |
+| Schemastery | 3.18.4 | 3.21.0 |
 | `peerDependenciesMeta` | 仅 `dsh-settings` optional | 8 条全部 optional（宿主提供） |
+
+**DSH 0.4.0-rc.1 适配结论（2026-12-28）**：已逐条阅读
+`@deepseek-ai/dsh@0.4.0-rc.1` 的 `docs/upgrade-guide`（`v0.3.0-rc.4`、`v0.4.0-alpha.1/.2/.3`）
+并核对 npm 真实类型与源码。本插件实际使用的 `agent/pre-step`、`system-prompt/assemble`、
+`ctx.tools.restrict({ deny })`、`ctx.skills.registerProvider`，以及客户端四个 slot、
+`uiWorkspace.pickDirectory`、`sidebarRight.openResource`、`configForms` 与 primitives 导出在 0.4 均保留；
+因此只更新版本声明、`devDependencies`、锁文件与文档，`lib/` 无改动。`agent/request-finish`、
+`ctx.agents.create`、Workspace 环境 v3、辅助模型、`client-commands` / `input-trigger` 等 0.4 新面
+未被本插件使用。真实 0.4.0-rc.1 桌面进程/浏览器冒烟留待升级后的实验场（本机宿主仍 0.3.0-rc.5）。
 
 **唯一一处 breaking change**：Cordis 4.1.0 的 `waterfall` 改写了尾参语义——fallback 不再收到
 dispatch 参数，而是被裸调用。`test/doc-config-route.test.js` 里的 6 处
@@ -47,8 +56,10 @@ dispatch 参数，而是被裸调用。`test/doc-config-route.test.js` 里的 6 
 全标 optional 就是为了这个。实测：标完之后 `pnpm peers check` 输出
 `No peer dependency issues found`。
 
-证据：整套测试在 DSH 0.3.0-rc.4 / Cordis 4.2.1（以及兼容回归的 0.2.2-rc.5）上全绿；
-当前计数见 `npm test`（0.3 适配与 P1 合并完成后 446 条）。
+证据：`pnpm install --frozen-lockfile` 通过；`npm test` 在 DSH 0.4.0-rc.1 / Cordis 4.3.0 /
+Schemastery 3.21.0 上 **450 pass / 0 fail / 0 skipped**（含 0.4 版本声明与真实工具/消息工厂探针）。
+0.2.2-rc.5 与 0.3.x 兼容声明保留，0.3 形状的只读/pre-step 回归用例继续通过；
+当前未在本机启动 0.4 桌面宿主。
 
 ## 2. 身份
 
