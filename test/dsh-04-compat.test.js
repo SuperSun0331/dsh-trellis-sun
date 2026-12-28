@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -19,19 +19,46 @@ const DSH_PACKAGES = [
   '@deepseek-ai/dsh-settings',
   '@deepseek-ai/dsh-tools',
 ]
-const DSH_RANGE = '>=0.2.2-rc.5 <0.5.0-0'
+const DSH_RANGE = '>=0.4.0-rc.1 <0.5.0-0'
 
 function installedVersion(name) {
   const file = path.join(root, 'node_modules', ...name.split('/'), 'package.json')
   return JSON.parse(readFileSync(file, 'utf8')).version
 }
 
-test('DSH 0.4 compatibility declarations admit 0.4.0-rc.1 while keeping 0.3.x and 0.2.2 support', () => {
+test('DSH 0.4 declarations admit 0.4.0-rc.1 only and drop older host support', () => {
   assert.equal(pkg.engines.dsh, DSH_RANGE)
   for (const name of DSH_PACKAGES) {
     assert.equal(pkg.peerDependencies[name], DSH_RANGE, `peer declaration for ${name}`)
   }
-  assert.equal(pkg.peerDependencies['@deepseek-ai/cordis'], '>=4.0.4 <5.0.0-0')
+  assert.equal(pkg.peerDependencies['@deepseek-ai/cordis'], '>=4.3.0 <5.0.0-0')
+  assert.equal(pkg.peerDependencies['@deepseek-ai/schemastery'], '>=3.21.0 <4.0.0-0')
+})
+
+test('the 0.4-only host drops legacy fallbacks and delegates route auth to official DSH', () => {
+  const source = readFileSync(path.join(root, 'lib', 'index.js'), 'utf8')
+  assert.doesNotMatch(source, /ctx\.tools\.definitions\b/)
+  assert.doesNotMatch(source, /currentInitiator\b/)
+  assert.doesNotMatch(source, /['"]\.\/trust\.js['"]/)
+  assert.match(source, /inject: \['fs', 'skills', 'tools'\]/)
+  assert.match(source, /auth: 'required'/)
+  assert.equal(existsSync(path.join(root, 'lib', 'trust.js')), false)
+  assert.match(source, /restrict\(\{ deny \}\)/)
+})
+
+test('the 0.4 client uses the official primitives subpath and components', () => {
+  const source = readFileSync(path.join(root, 'lib', 'client.js'), 'utf8')
+  assert.match(source, /require\('@deepseek-ai\/dsh-client-ui-primitives\/client'\)/)
+  assert.doesNotMatch(source, /require\('@deepseek-ai\/dsh-client-ui-primitives'\)/)
+  for (const name of ['Modal', 'Button', 'Checkbox', 'Tag', 'ShortcutKeys', 'Input', 'SegmentedControl']) {
+    assert.match(source, new RegExp(`primitives\\.${name}\\b`), `client must use the official ${name}`)
+  }
+  assert.doesNotMatch(source, /renderExpandedModal|function Kbd\(|KANBAN_MODAL_(?:OVERLAY_)?STYLE\b/)
+  assert.equal(
+    (source.match(/react\.createElement\('input'/g) || []).length,
+    0,
+    'text and checkbox inputs must go through official primitives',
+  )
 })
 
 test('devDependencies and installed packages track DSH 0.4.0-rc.1 / Cordis 4.3.0 / Schemastery 3.21.0', () => {

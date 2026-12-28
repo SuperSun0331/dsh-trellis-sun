@@ -97,7 +97,8 @@ const readable = (text) =>
   tasks.some((task) => text === task.title) ||
   ['功能', '缺陷', '重构', '当前', '阻塞', '待验证', '解除绑定', '推进任务', '激活任务', '人工',
     // feat-10-24: table header and segmented filter labels.
-    '任务', '类型', '阶段', '进度', '步骤', '全部'].includes(text) ||
+    '任务', '类型', '阶段', '进度', '步骤'].includes(text) ||
+  /^(?:全部|功能|缺陷|重构) \d+$/.test(text) ||
   /(?:Completed|Current|Pending) step$/.test(text) ||
   /^验收：/.test(text) ||
   /^\d+\/\d+(?: 步骤)?$/.test(text) ||
@@ -111,7 +112,7 @@ for (const [mode, palette] of Object.entries({ fallback: {}, light: palettes.lig
         const entries = textColors(tree, palette, base, text).filter(({ text }) => readable(text))
         assert.ok(entries.length >= 8, 'Expected titles, meta and step text, got ' + entries.length)
         if (view === 'board') {
-          for (const label of ['任务', '类型', '阶段', '进度', '全部']) {
+          for (const label of ['任务', '类型', '阶段', '进度', '全部 ' + tasks.length]) {
             assert.ok(entries.some((e) => e.text === label), 'contrast matrix covers ' + label)
           }
         }
@@ -191,7 +192,6 @@ test('row ▶ selects first, then binds, stops propagation and honours busy', ()
   })
   const play = labelled(rowOf(rows, second), zh.activate)[0]
   assert.equal(play.props.disabled, false)
-  assert.equal(play.props.style.cursor, 'pointer')
   let stopped = 0
   play.props.onClick({ stopPropagation: () => { stopped += 1 } })
   assert.equal(stopped, 1, 'row click must not bubble to the popover')
@@ -201,8 +201,6 @@ test('row ▶ selects first, then binds, stops propagation and honours busy', ()
 
   const busy = labelled(rowOf(buildBoard(second.slug, first.slug, { busy: true }).rows, second), zh.activate)[0]
   assert.equal(busy.props.disabled, true)
-  assert.equal(busy.props.style.opacity, 0.5)
-  assert.equal(busy.props.style.cursor, 'not-allowed')
 })
 
 test('card unbind clears the binding, stops propagation and honours busy', () => {
@@ -316,8 +314,9 @@ test('expanded board rows show a distinct type badge per work type', () => {
   assert.deepEqual(Object.keys(icons).sort(), ['feat', 'issue', 'refactor'])
   assert.equal(new Set(Object.values(icons)).size, 3, 'each type has its own glyph')
   for (const b of badges) {
-    assert.equal(b.props.style.color, client.TB.color.textSecondary, 'badge text stays neutral')
-    assert.equal(b.props.style.border, '1px solid ' + client.TB.color.borderStrong, 'badge border stays neutral')
+    const tag = flat(b).find((n) => n.props && n.props['data-tone'])
+    assert.ok(tag, 'work type uses the official Tag')
+    assert.equal(tag.props['data-tone'], 'outline', 'badge stays neutral')
   }
 })
 

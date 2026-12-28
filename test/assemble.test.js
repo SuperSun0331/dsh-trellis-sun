@@ -59,15 +59,12 @@ function mockFs() {
  * handler runs first and its `next()` resolves to `base` — exactly the
  * composition the harness performs.
  */
-async function mountAssembler({ cwd, allowlist = [cwd], config = {}, initiator }) {
+async function mountAssembler({ cwd, allowlist = [cwd], config = {} }) {
   const root = new Context()
   fsCalls.n = 0
   root.provide('fs', mockFs())
   root.provide('skills', {})
   root.provide('tools', { register: () => () => {} })
-  root.provide('agents', {
-    currentInitiator: initiator ?? (() => ({ session: { id: 'sess-1', header: { cwd } } })),
-  })
 
   root.plugin(plugin, { allowlist, ...config })
   await new Promise((resolve) => setTimeout(resolve, 250))
@@ -81,7 +78,9 @@ async function mountAssembler({ cwd, allowlist = [cwd], config = {}, initiator }
   // Routing the base assembly back through that `next` reproduces the harness
   // composition instead of hand-feeding the plugin's own `next()`.
 
-  return async function assemble(context = {}) {
+  const defaultAgent = { session: { id: 'sess-1', header: { cwd } } }
+  return async function assemble(overrides = {}) {
+    const context = { agent: defaultAgent, session: defaultAgent.session, ...overrides }
     return root.waterfall('system-prompt/assemble', base, context, () => base)
   }
 }
@@ -116,16 +115,16 @@ test('assemble injects the spec index section for a project that carries .trelli
   }
 })
 
-test('assemble prefers context.agent/session when currentInitiator is unavailable', async () => {
+test('assemble consumes context.agent/session without an agents service', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'trellis-assemble-ctx-agent-'))
   try {
     seedSpec(root, ['guides/index.md'])
-    const assemble = await mountAssembler({ cwd: root, initiator: () => undefined })
+    const assemble = await mountAssembler({ cwd: root })
     const out = await assemble({
       agent: { session: { id: 'sess-ctx', header: { cwd: root } } },
     })
     const specSection = out.sections.find((s) => s.name === SPEC_INDEX_SECTION)
-    assert.ok(specSection, 'context.agent/context.session must drive injection when initiator is absent')
+    assert.ok(specSection, 'context.agent/context.session must drive injection')
     assert.match(specSection.text, /guides\/index\.md/)
   } finally {
     rmSync(root, { recursive: true, force: true })

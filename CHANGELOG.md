@@ -14,31 +14,35 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 
 ## 未发布（Unreleased） — 2026-12-28
 
-适配 **DSH 0.4.0-rc.1**：放宽 `engines.dsh` 与六个 DSH peer 上界到 `<0.5.0-0`，devDependencies 对齐 DSH 0.4.0-rc.1 / Cordis 4.3.0 / Schemastery 3.21.0，并补 0.4 版本声明与真实工具/消息工厂契约测试。官方 0.4 升级指南未命中本插件实际使用的宿主/客户端契约面，`lib/` 代码无改动；工作流与信息呈现不在本次范围。
+按 **DSH 0.4 官方能力优先** 收敛，并把支持范围收紧为 **DSH `>=0.4.0-rc.1 <0.5.0-0`**（Cordis `>=4.3.0`、Schemastery `>=3.21.0`）。Trellis 工作流、`.trellis` 数据、工具名与步骤门禁保持不变。
 
 ## 兼容性
 
-- **DSH 0.4 兼容范围**：`engines.dsh` 与六个 DSH peer 从 `<0.4.0-0` 放宽到 `<0.5.0-0`（下界保持 `>=0.2.2-rc.5`）；不申请版本豁免。
-- **测试依赖对齐**：DSH 相关包 `0.3.0-rc.4` → `0.4.0-rc.1`，Cordis `4.2.1` → `4.3.0`，Schemastery `3.20.1` → `3.21.0`；锁文件同步。
+- **仅支持 DSH 0.4.x**：`engines.dsh` 与六个 DSH peer 下界抬到 `0.4.0-rc.1`，不再兼容 0.2.2 / 0.3.x；删除 `ctx.tools.definitions()`、`currentInitiator()` 旧宿主回退与 `agents` 注入。
+- **Web 鉴权退回官方**：路由显式 `auth: 'required'`，Host/Origin 与凭据由官方 `dsh-client-connection` 的 `webserver/authorize` 校验；删除 `lib/trust.js` 与 `isTrustedApiRequest` 本地副本，缺连接服务时 fail-closed。
+- **客户端走官方 primitives**：入口改为 `@deepseek-ai/dsh-client-ui-primitives/client`；展开看板改用官方 `Modal`，通用按钮、复选框、标签、快捷键、输入框与分段筛选改用官方 `Button` / `Checkbox` / `Tag` / `ShortcutKeys` / `Input` / `SegmentedControl`，保留 Trellis 看板专有交互。
+- **测试依赖对齐**：devDependencies 保持 DSH `0.4.0-rc.1`、Cordis `4.3.0`、Schemastery `3.21.0`。
 
 ## 测试
 
-- 新增 `test/dsh-04-compat.test.js`（4 条）：版本声明/已安装版本对齐、`defineTool` 与 `createUserMessage` 的真实 0.4 契约；全套测试 **450 pass / 0 fail / 0 skipped**。本机桌面宿主仍为 0.3.0-rc.5，未做真实 0.4 桌面冒烟。
+- `test/dsh-04-compat.test.js` 扩充版本声明、无旧回退、官方 primitives 入口与控件契约断言；同步客户端测试 stub 与 auth/路由断言，移除 trust-fence 单测，并补筛选计数与 `Cmd/Ctrl+K` 聚焦回归断言；全量 **446 pass / 0 fail / 0 skipped**。本机 DSH 运行时为 0.4.0-rc.1；本轮未重启现有宿主，未做真实桌面/浏览器视觉冒烟。
 
 ---
 
 ## Unreleased — 2026-12-28
 
-Adapt to **DSH 0.4.0-rc.1**: widen `engines.dsh` and the six DSH peers to `<0.5.0-0`, align devDependencies with DSH 0.4.0-rc.1 / Cordis 4.3.0 / Schemastery 3.21.0, and add 0.4 version-declaration and real tool/message-factory contract tests. The official 0.4 upgrade guides hit no live host/client contract used by this plugin, so `lib/` is unchanged; workflow and presentation changes are out of scope.
+Converge on **official DSH 0.4 capabilities first** and tighten support to **DSH `>=0.4.0-rc.1 <0.5.0-0`** (Cordis `>=4.3.0`, Schemastery `>=3.21.0`). Trellis workflows, `.trellis` data, tool names, and step gates are unchanged.
 
 ## Compatibility
 
-- **DSH 0.4 compatibility range**: `engines.dsh` and the six DSH peers move from `<0.4.0-0` to `<0.5.0-0` (floor remains `>=0.2.2-rc.5`); no version exemption is requested.
-- **Test dependency alignment**: DSH packages `0.3.0-rc.4` → `0.4.0-rc.1`, Cordis `4.2.1` → `4.3.0`, Schemastery `3.20.1` → `3.21.0`; the lockfile is synchronized.
+- **DSH 0.4.x only**: `engines.dsh` and the six DSH peers now start at `0.4.0-rc.1`; 0.2.2 / 0.3.x are no longer supported. Removed the `ctx.tools.definitions()` and `currentInitiator()` host fallbacks plus the `agents` injection.
+- **Route auth back to official DSH**: routes declare `auth: 'required'`; Host/Origin and credential checks are owned by the official `dsh-client-connection` `webserver/authorize` listener. Deleted `lib/trust.js` and the local `isTrustedApiRequest` copy; a missing connection service fails closed.
+- **Official client primitives**: the entry moves to `@deepseek-ai/dsh-client-ui-primitives/client`; the expanded board uses the official `Modal`, and shared buttons, checkboxes, tags, shortcuts, inputs, and segmented filters use the official `Button` / `Checkbox` / `Tag` / `ShortcutKeys` / `Input` / `SegmentedControl`. Trellis-specific board interactions remain local.
+- **Test dependency alignment**: devDependencies remain DSH `0.4.0-rc.1`, Cordis `4.3.0`, Schemastery `3.21.0`.
 
 ## Tests
 
-- New `test/dsh-04-compat.test.js` (4 cases): version declarations and installed versions, plus real 0.4 contracts for `defineTool` and `createUserMessage`. Full suite: **450 pass / 0 fail / 0 skipped**. The local desktop host remains 0.3.0-rc.5; no live 0.4 desktop smoke test was performed.
+- `test/dsh-04-compat.test.js` now covers declarations, legacy-fallback removal, the official primitives entry, and component usage; client stubs and auth/route assertions were updated, trust-fence unit tests removed, and filter counts plus `Cmd/Ctrl+K` focus regained regression assertions. Full suite: **446 pass / 0 fail / 0 skipped**. The local DSH runtime is 0.4.0-rc.1; the existing host was not restarted and no live desktop or browser visual smoke test was performed.
 
 ---
 

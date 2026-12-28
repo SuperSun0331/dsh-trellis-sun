@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { TRACKS } from '../../lib/state.js'
+import { createClientPrimitives } from './client-primitives.js'
 
 export const clientSource = readFileSync(new URL('../../lib/client.js', import.meta.url), 'utf8')
 export const palettes = JSON.parse(readFileSync(new URL('../fixtures/theme-palettes.json', import.meta.url), 'utf8'))
@@ -27,14 +28,14 @@ export function loadClient(source = clientSource, options = {}) {
     client = factory((id) => {
       if (id === 'react') return react
       if (id === 'react-dom' && options.dom !== undefined) return options.dom
-      if (id === '@deepseek-ai/dsh-client-ui-primitives') return {}
+      if (id === '@deepseek-ai/dsh-client-ui-primitives/client') return createClientPrimitives(react, options.primitives)
       throw new Error('Unexpected client dependency: ' + id)
     })
   } } }
   const marker = 'exports.apply = apply;'
   if (!source.includes(marker)) throw new Error('Client export marker missing')
   vm.runInNewContext(source.replace(marker,
-    'exports.themeTest = { TB, TW_CSS, KanbanBoard, KanbanExpandedModal, StepList, TaskChip, HeroTaskChip, renderExpandedModal, renderPopover, computePopoverPosition, KANBAN_POPOVER_STYLE, zh, DocConfigView, docStatusMeta, docErrorRows, docBudgetDraft, docBudgetInputError, docBudgetErrorRows, apply };\n' + marker), { window, ...options.globals })
+    'exports.themeTest = { TB, TW_CSS, KanbanBoard, KanbanExpandedModal, StepList, TaskChip, HeroTaskChip, renderPopover, computePopoverPosition, KANBAN_POPOVER_STYLE, zh, DocConfigView, docStatusMeta, docErrorRows, docBudgetDraft, docBudgetInputError, docBudgetErrorRows, apply };\n' + marker), { window, ...options.globals })
   return client.themeTest
 }
 

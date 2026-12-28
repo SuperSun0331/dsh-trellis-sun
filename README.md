@@ -17,7 +17,7 @@
 
 ---
 
-> **sun-Trellis 分支** — 本仓库 fork 自上游 `@banana-peeljj12/dsh-trellis` v0.5.1，主线跟随 DSH 0.4.0-rc.1 / Cordis 4.3.0（peer 范围仍覆盖 0.2.2-rc.5+ 与 0.3.x）。包名改为 `dsh-trellis-sun`，内置技能统一为 `dsh-trellis-sun-*`，内置工具统一为 `dsh_trellis_sun_*`，可与项目中已有的 Trellis 技能并存而不互相覆盖。与上游的差异清单见 [FORK.md](./FORK.md)。
+> **sun-Trellis 分支** — 本仓库 fork 自上游 `@banana-peeljj12/dsh-trellis` v0.5.1，主线跟随 DSH 0.4.0-rc.1 / Cordis 4.3.0，**仅支持 DSH 0.4.x**（`>=0.4.0-rc.1 <0.5.0-0`，不再兼容 0.2.2 / 0.3.x）。包名改为 `dsh-trellis-sun`，内置技能统一为 `dsh-trellis-sun-*`，内置工具统一为 `dsh_trellis_sun_*`，可与项目中已有的 Trellis 技能并存而不互相覆盖。与上游的差异清单见 [FORK.md](./FORK.md)。
 
 ## 项目简介
 
@@ -91,7 +91,7 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 > `installation rejected` 并拒绝加载——这不是代码问题，而是声明问题：
 > 例如上游曾把 `^0.1.7-rc.1`（= `>=0.1.7-rc.1 <0.2.0-0`）留在 `0.2.0-rc.2` 运行时上，
 > 结果直接 `installation rejected`。升级 DSH 后若插件突然失效，请先核对 peer 范围。
-> 本仓库面向 **DSH 0.4.0-rc.1 / Cordis 4.3.0**（peer 范围同时覆盖 DSH 0.2.2-rc.5+ 与 0.3.x），
+> 本仓库面向 **DSH 0.4.0-rc.1 / Cordis 4.3.0**（仅支持 DSH `>=0.4.0-rc.1 <0.5.0-0`，不兼容 0.2.2 / 0.3.x），
 > 与上游的差异见 [FORK.md](./FORK.md)，上游 0.2.0-rc.2 的审计证据见
 > [`docs/ref/dsh-0.2.0-rc.2-audit.md`](docs/ref/dsh-0.2.0-rc.2-audit.md)。
 
@@ -342,7 +342,6 @@ dsh-trellis-sun/
 │   ├── meta.js             # 插件身份、配置 schema 与默认白名单
 │   ├── resolve.js          # 项目解析：由会话 cwd 判定 .trellis/ 项目（纯路径，不碰 IO）
 │   ├── settings.js         # 设置接线：Loader 条目驱动的 Config 表单读写
-│   ├── trust.js            # Web 只读 API 的本地浏览器信任围栏（非鉴权层）
 │   └── types/index.d.ts    # TypeScript 类型定义
 ├── scripts/
 │   ├── install.mjs         # 安装/接线 CLI：--reseed 清理旧技能副本、--project 指定项目、--fix-deps、--patch-harness

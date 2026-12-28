@@ -58,10 +58,10 @@ function mockFs() {
 async function mountRoute({ cwd, allowlist = [cwd], sessionId = 'sess-1', config = {} }) {
   const root = new Context()
   let handler = null
+  let route = null
   root.provide('fs', mockFs())
   root.provide('skills', {})
   root.provide('tools', { register: () => () => {} })
-  root.provide('agents', { currentInitiator: () => ({ session: { id: sessionId, header: { cwd } } }) })
   root.provide('sessions', {
     get(id) {
       return id === sessionId ? { id, header: { cwd } } : undefined
@@ -69,7 +69,10 @@ async function mountRoute({ cwd, allowlist = [cwd], sessionId = 'sess-1', config
   })
   root.provide('webServer', {
     register(definition) {
-      if (definition.path === '/dsh-trellis-sun/api') handler = definition.handler
+      if (definition.path === '/dsh-trellis-sun/api') {
+        handler = definition.handler
+        route = definition
+      }
       return () => {
         handler = null
       }
@@ -78,7 +81,7 @@ async function mountRoute({ cwd, allowlist = [cwd], sessionId = 'sess-1', config
   root.plugin(plugin, { allowlist, ...config })
   await new Promise((resolve) => setTimeout(resolve, 250))
   assert.ok(handler, 'the API prefix route was not registered')
-  return { root, call: (request) => invoke(handler, request) }
+  return { root, route, call: (request) => invoke(handler, request) }
 }
 
 function invoke(handler, { body, headers, method = 'POST', path: urlPath = DOC_CONFIG_PATH }) {
@@ -115,16 +118,16 @@ function tempRoot() {
   return mkdtempSync(path.join(tmpdir(), 'trellis-doc-route-'))
 }
 
-test('doc-config rejects cross-site and non-POST requests before touching the project', async () => {
+function assembleContext(cwd) {
+  const session = { id: 'sess-1', header: { cwd } }
+  return { agent: { session }, session }
+}
+
+test('doc-config registers the official auth requirement and rejects non-POST requests', async () => {
   const root = tempRoot()
   try {
-    const { call } = await mountRoute({ cwd: root })
-    const crossSite = await call({
-      body: { sessionId: 'sess-1', action: 'read' },
-      headers: { host: '127.0.0.1:60666', 'sec-fetch-site': 'cross-site' },
-    })
-    assert.equal(crossSite.status, 403)
-
+    const { call, route } = await mountRoute({ cwd: root })
+    assert.equal(route.auth, 'required', 'official WebServer/Connection auth owns the source fence')
     const wrongMethod = await call({ method: 'GET' })
     assert.equal(wrongMethod.status, 405)
   } finally {
@@ -202,7 +205,7 @@ test('save writes doc.json and the next assembly reads it without waiting for th
     const { root: ctx, call } = await mountRoute({ cwd: root })
 
     // Prime the per-root memo with "no spec at all" before the save.
-    const before = await ctx.waterfall('system-prompt/assemble', { tools: [], sections: [] }, {}, () => ({ tools: [], sections: [] }))
+    const before = await ctx.waterfall('system-prompt/assemble', { tools: [], sections: [] }, assembleContext(root), () => ({ tools: [], sections: [] }))
     assert.equal(before.sections.some((section) => section.name === SPEC_INDEX_SECTION), false)
 
     const saved = await call({
@@ -216,7 +219,7 @@ test('save writes doc.json and the next assembly reads it without waiting for th
     assert.ok(text.endsWith('\n'))
     assert.deepEqual(JSON.parse(text), { root: 'docs', files: ['docs/a.md'] })
 
-    const after = await ctx.waterfall('system-prompt/assemble', { tools: [], sections: [] }, {}, () => ({ tools: [], sections: [] }))
+    const after = await ctx.waterfall('system-prompt/assemble', { tools: [], sections: [] }, assembleContext(root), () => ({ tools: [], sections: [] }))
     const section = after.sections.find((item) => item.name === SPEC_INDEX_SECTION)
     assert.ok(section, 'the saved config must be injected on the very next assembly')
     assert.match(section.text, /# A body/)
@@ -289,7 +292,7 @@ test('a saved budget override reaches the very next assembly', async () => {
       fileKB: 4,
     })
 
-    const assembled = await ctx.waterfall('system-prompt/assemble', { tools: [], sections: [] }, {}, () => ({ tools: [], sections: [] }))
+    const assembled = await ctx.waterfall('system-prompt/assemble', { tools: [], sections: [] }, assembleContext(root), () => ({ tools: [], sections: [] }))
     const section = assembled.sections.find((item) => item.name === SPEC_INDEX_SECTION)
     assert.ok(section, 'the saved config must be injected on the very next assembly')
     assert.match(section.text, /单文件上限 4KB，正文合计上限 32KB/)
@@ -307,7 +310,7 @@ test('a saved budget override reaches the very next assembly', async () => {
     })
     assert.equal(cleared.status, 200)
     assert.equal('budgets' in JSON.parse(readFileSync(path.join(root, '.trellis', 'doc.json'), 'utf8')), false)
-    const afterClear = await ctx.waterfall('system-prompt/assemble', { tools: [], sections: [] }, {}, () => ({ tools: [], sections: [] }))
+    const afterClear = await ctx.waterfall('system-prompt/assemble', { tools: [], sections: [] }, assembleContext(root), () => ({ tools: [], sections: [] }))
     const clearedSection = afterClear.sections.find((item) => item.name === SPEC_INDEX_SECTION)
     assert.match(clearedSection.text, /单文件上限 8KB，正文合计上限 32KB/)
   } finally {
@@ -322,14 +325,14 @@ test('the settings budget drives the header and is part of the memo key', async 
     seed(root, '.trellis/doc.json', JSON.stringify({ files: ['docs/a.md'] }))
 
     const small = await mountRoute({ cwd: root, config: { docFileBudgetKB: 2, docTotalBudgetKB: 8 } })
-    const headSmall = await small.root.waterfall('system-prompt/assemble', { tools: [], sections: [] }, {}, () => ({ tools: [], sections: [] }))
+    const headSmall = await small.root.waterfall('system-prompt/assemble', { tools: [], sections: [] }, assembleContext(root), () => ({ tools: [], sections: [] }))
     const smallSection = headSmall.sections.find((item) => item.name === SPEC_INDEX_SECTION)
     assert.match(smallSection.text, /单文件上限 2KB，正文合计上限 8KB/)
 
     // A second mount with a DIFFERENT budget must not reuse the first text:
     // the memo key carries the budget, not just the project root.
     const large = await mountRoute({ cwd: root, config: { docFileBudgetKB: 16, docTotalBudgetKB: 32 } })
-    const headLarge = await large.root.waterfall('system-prompt/assemble', { tools: [], sections: [] }, {}, () => ({ tools: [], sections: [] }))
+    const headLarge = await large.root.waterfall('system-prompt/assemble', { tools: [], sections: [] }, assembleContext(root), () => ({ tools: [], sections: [] }))
     const largeSection = headLarge.sections.find((item) => item.name === SPEC_INDEX_SECTION)
     assert.match(largeSection.text, /单文件上限 16KB，正文合计上限 32KB/)
 
@@ -340,4 +343,3 @@ test('the settings budget drives the header and is part of the memo key', async 
     rmSync(root, { recursive: true, force: true })
   }
 })
-

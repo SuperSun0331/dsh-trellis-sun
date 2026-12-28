@@ -30,9 +30,8 @@
    主 fiber 上的面包屑/skills/诊断工具不受影响；路由 disposer 交 `web.effect`，清理监听
    用 `web.on('session/disposed', ...)`。
 4. **浏览器只读 API 路由契约**（`POST /dsh-trellis-sun/api/task-state`）：
-   - 本地 trust-fence 在前（`lib/trust.js`，dsh-client-connection 的 `isTrustedApiRequest`
-     未从包公共入口导出，需本地重实现 ~40 行；**Node `URL.hostname` 对 IPv6 返回带括号的
-     `[::1]`**，环回判断须同时含 `'::1'` 与 `'[::1]'`）；
+   - 路由显式声明 `auth: 'required'`，由 DSH 官方 `dsh-client-connection` 的 `webserver/authorize`
+     监听器完成 Host/Origin 来源检查与凭据认证；不再在插件内复制 `isTrustedApiRequest` 或维护本地 trust-fence；
    - 非 POST → 405；body 超限/非 JSON → 400；未知/不存活 session 与缓存缺失同态返回
      稳定 `no-summary`（避免探测差异）；**任何浏览器请求不触发项目解析或 fs 读取**；
    - 响应为 path-free 摘要（`{ kind, title?, status?, stage?, phase, workType? }`），
@@ -74,7 +73,7 @@
    `null` = 已解绑，**不回退** canonical）；文件不存在（legacy 会话）才回退
    `activeTaskPointer` 项目级选择。`resolveProjectState` 带 sessionId 解析——
    面包屑/dsh_trellis_sun_state/chip 摘要三处一致，并行会话各绑各的任务互不覆盖。
-8. **看板 API**：`POST /dsh-trellis-sun/api/board`（读取，trust-fence + 会话存活 +
+8. **看板 API**：`POST /dsh-trellis-sun/api/board`（读取，官方 webserver auth + 会话存活 +
    header.cwd → allowlist；浏览器触发时允许直接 fs 读取，因其由用户显式打开、低频）；
    `POST /dsh-trellis-sun/api/bind`（变更）：请求只带 `{sessionId, taskSlug|null}`；
    **项目 root 永远来自会话 header**，taskSlug 过白名单
@@ -264,7 +263,7 @@
 32. **全窗口浮层不能依赖 slot 祖先的定位上下文**：Claude 主题会给 header actions 设置
     `transform: translateY(-50%)`，使内部 `position: fixed` 元素相对该容器而非 viewport 定位。
     `z-index` 再大也不能脱离 containing block 或祖先裁切。禁止用手工移动 React DOM 节点代替 portal。
-    - **expanded modal**：经 `renderExpandedModal` / `react-dom.createPortal` 挂到 `document.body`。
+    - **expanded modal**：由官方 `primitives.Modal`（`headless`）负责 `document.body` portal、遮罩、Escape 与焦点管理；插件只保留自有内容与 `onClose`。
     - **popover（issue-11-30 更正）**：同样经 `renderPopover` 挂到 `document.body`。旧规矩
       "popover 留在 TaskChip root 内"正是本条警告的那个坑 —— 一旦 slot 祖先建了层叠上下文，
       `zIndex: 1400` 变成局部坐标，DOM 靠后的消息流会整块盖在浮层上（表现为两套文字在同一片
@@ -272,18 +271,18 @@
       的视口矩形纯函数算出（下方不足 `POPOVER_MIN_ROOM` 时翻到 chip 上方），scroll/resize 时用
       tick 重新测量；outside-click 必须同时把 `popRef` 算作"内部"，否则点选任一行都会把浮层关掉；
       没有 portal 的 carrier 降级回锚点相对定位（不崩溃，也不保证修好该 carrier）。
-    - 浮层自带 `isolation: isolate` 与 `backdrop-filter: blur(20px)`：宿主 token
+    - popover 自带 `isolation: isolate` 与 `backdrop-filter: blur(20px)`：宿主 token
       `--dsw-alias-bg-layer-1` 会随皮肤壁纸强度变半透明，模糊背景让"背后那一层"不可读，
-      而不是让两层文字叠加。与大看板 overlay 是同一套做法。
+      而不是让两层文字叠加。
 33. **使用宿主 React 实例与能力守卫**：当前 Web shell 的 `staticModules` 已提供 `react-dom`
-    平台 seed，无需插件 inject 或额外安装。最小 carrier 可能缺少它，同步 require 失败可捕获；
+    平台 seed，无需插件 inject 或额外安装。popover 的最小 carrier 可能缺少它，同步 require 失败可捕获；
     portal 或 `document.body` 缺失时只保留旧的 inline 渲染（防崩溃降级，**不保证修复该 carrier
-    的祖先定位问题**）。主题颜色仍通过 body 继承的全局 token 读取，不复制主题状态。
-34. **颜色单测不能代替布局回归**：`test/client-portal.test.js` 覆盖 portal/fallback 和两座位
-    的真实调用点；`scripts/verify-modal-browser.mjs` 是 opt-in Chromium 检查，需设置
-    `DSH_BROWSER_TEST_TOOLS`（包含 playwright/esbuild/react/react-dom 的 package.json）和可选
-    `DSH_BROWSER_EXECUTABLE`。断言 overlay 的 viewport 几何、modal 居中、点击命中、关闭交互、
-    transform/overflow/contain 隔离。离线 fixture 通过不等于用户现有 GUI 已加载新版本或人工验收。
+    的祖先定位问题**）；展开看板直接委托官方 `Modal`，不再维护自有 portal/fallback 分支。
+    主题颜色仍通过 body 继承的全局 token 读取，不复制主题状态。
+34. **颜色单测不能代替布局回归**：`test/client-portal.test.js` 覆盖 popover 的 portal/fallback
+    与两座位的真实调用点，并验证展开看板委托官方 `Modal`（open/onClose/title/headless）；
+    官方组件的遮罩、Escape、焦点与视觉仍需真实浏览器验证。原 `scripts/verify-modal-browser.mjs`
+    按旧自造 Modal 的 DOM 编写，迁移官方 primitives 后尚未重写，不能作为当前回归结果。
 
 35. **大看板「已完成」分组默认折叠（feat-10-22-board-type-done-fold）**：大看板三层分组里
     「已完成 · 归档」默认折叠（只留 `aria-expanded=false` 的标题按钮 + 数量 + chevron），
@@ -348,7 +347,7 @@
     - 三个 action：`read`（磁盘快照）、`preview`（校验草稿 + 预算，不写盘）、`save`（校验 →
       写盘 → 回读快照）；
     - 项目根只来自 `sessions.get(sessionId).header.cwd` → `matchAllowlist`，请求体不可指定；
-      先过 `isTrustedApiRequest`；sandbox 拒绝返回 403；
+      由官方 `auth: 'required'` / `dsh-client-connection` 校验来源与凭据；sandbox 拒绝返回 403；
     - 响应只含**项目相对路径**，禁止回传项目根或绝对路径；
     - `save` 成功后必须 `specIndexCache.delete(root)`，否则 5s TTL 会让用户以为「保存没生效」。
 41. **预览与注入共用 `planDocBudget`**：预算 / 截断 / 仅路径的判定只允许一份实现
@@ -386,3 +385,12 @@
     且键名随模式命名归一（`mode<CamelMode>`），便于后续模式扩展时机械补齐。
     说明：「**可以**携带」是许可式措辞（不强制每个模式都上 UI）；本次 deadline 由于产品决策
     明确要求人侧可见，渲染层必须落地——两者不冲突：规范的约束是「若展示，则遵守 null 与中性描边」。
+
+## 官方能力优先（feat-12-28-dsh-04-official-first 沉淀）
+
+- **目标宿主只有 DSH 0.4+**：`engines.dsh` 与六个 DSH peer 只声明 `>=0.4.0-rc.1 <0.5.0-0`；不再保留 0.2/0.3 的 API 回退（`ctx.tools.definitions()`、`ctx.agents.currentInitiator()`、旧 `agents` 注入等）。
+- **走官方 Web 鉴权边界**：浏览器 API 路由显式声明 `auth: 'required'`，由 DSH 自带的 `dsh-client-connection` 的 `webserver/authorize` 监听器完成 Host/Origin 来源检查与凭据认证；插件不再复制 `isTrustedApiRequest` 或维护 `lib/trust.js`。
+- **官方 primitives 优先**：客户端从 `@deepseek-ai/dsh-client-ui-primitives/client` 取组件；通用控件（`Modal`、`Button`、`Checkbox`、`Tag`、`ShortcutKeys`、`Input`、`SegmentedControl`）不得再写手搓副本，任务列表/浮层/步骤清单等 Trellis 专有交互才保留自有组件。第一批迁移范围与后续延展项见归档任务 `feat-12-28-dsh-04-official-first`。
+- **迁移官方控件不能丢业务信息**：替换前先盘点旧控件承载的业务数据与交互（如筛选计数、快捷键、折叠状态）；官方 API 只收纯文本或更少字段时，把数据并入允许的字段或包裹层并用行为测试锁定，不得以“官方化”为由删减原有可见信息（证据：本任务 review R1）。
+- **官方 `Modal` 的尺寸约束**：`Modal` 的根节点是带 `--dsh-frame-overlay-top` 内边距的视口容器，消费方的 `height`/`width` 必须同时受 `max-height: 100%`/`max-width: 100%` 夹紧，不能只用 `100vh` 计算（否则桌面窗口顶部 inset 较大时会溢出）。
+- **官方 `SegmentedControl` 的 tabpanel**：每个 tab 的 `aria-controls` 指向 `<id>-<value>-panel`；消费方至少为当前选中值渲染 `role="tabpanel"` 且用 `aria-labelledby` 回指 `<id>-<value>` 的面板，避免可访问性引用悬空。

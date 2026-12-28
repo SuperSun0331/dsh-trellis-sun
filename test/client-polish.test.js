@@ -173,17 +173,106 @@ test('arrow selection is exposed through aria-activedescendant', () => {
   assert.equal(listOf(modal({ selected: tasks[0].slug, filter: 'issue' })).props['aria-activedescendant'], undefined)
 })
 
-test('filter is a segmented control: pressed segment is a raised surface', () => {
+test('filter uses the official segmented control and reflects the active value', () => {
   const tree = modal({ filter: 'issue' })
-  const group = flat(tree).find((n) => n.props && n.props['data-segmented'] === 'true')
+  const group = flat(tree).find((n) => n.props && n.props.role === 'tablist' && n.props['data-official-segmented'])
   assert.ok(group)
-  assert.equal(styleOf(group).background, client.TB.color.well)
-  const tabs = flat(group).filter((n) => n.type === 'button')
+  const tabs = flat(group).filter((n) => n.props && n.props.role === 'tab')
   assert.equal(tabs.length, 4)
-  const pressed = tabs.filter((b) => b.props['aria-pressed'] === true)
-  assert.equal(pressed.length, 1)
-  assert.equal(styleOf(pressed[0]).background, client.TB.color.surfaceRaised)
-  for (const b of tabs) if (b !== pressed[0]) assert.equal(styleOf(b).background, 'transparent')
+  const counts = { all: tasks.length, feat: 0, issue: 0, refactor: 0 }
+  for (const task of tasks) counts[task.workType] += 1
+  assert.deepEqual(
+    tabs.map((tab) => texts(tab).join('')),
+    [
+      `${t('filterAll')} ${counts.all}`,
+      `${t('filterFeat')} ${counts.feat}`,
+      `${t('filterIssue')} ${counts.issue}`,
+      `${t('filterRefactor')} ${counts.refactor}`,
+    ],
+    'each filter keeps its search-scoped task count',
+  )
+  const selected = tabs.filter((b) => b.props['aria-selected'] === true)
+  assert.equal(selected.length, 1)
+  assert.equal(selected[0].props.id, 'trellis-kanban-filter-issue')
+  for (const tab of tabs) {
+    const panel = flat(tree).find((n) => n.props && n.props.id === tab.props['aria-controls'])
+    assert.ok(panel, `tab ${tab.props.id} controls a rendered panel`)
+    assert.equal(panel.props.role, 'tabpanel')
+    assert.equal(panel.props['aria-labelledby'], tab.props.id)
+  }
+  const activePanel = flat(tree).find((n) => n.props && n.props.id === 'trellis-kanban-filter-issue-panel')
+  assert.equal(activePanel.props.hidden, undefined, 'the selected panel is visible')
+  const calls = []
+  const live = modal({ filter: 'all', onFilterChange: (value) => calls.push(value) })
+  const liveGroup = flat(live).find((n) => n.props && n.props.role === 'tablist' && n.props['data-official-segmented'])
+  flat(liveGroup).find((n) => n.props && n.props.id === 'trellis-kanban-filter-feat').props.onClick()
+  assert.deepEqual(calls, ['feat'])
+
+  let hook = 0
+  const searchClient = loadClient(undefined, {
+    react: {
+      useState: (initial) => {
+        hook += 1
+        return [hook === 1 ? 'theme-issue' : initial, () => {}]
+      },
+    },
+  })
+  const searchedTree = searchClient.KanbanExpandedModal({
+    board: { tasks, currentTask: tasks[0].slug },
+    t: (key) => searchClient.zh[key] || key,
+    selected: tasks[0].slug, filter: 'all', busy: false,
+    onSelect() {}, onActivate() {}, onDeactivate() {}, onFilterChange() {}, onClose() {},
+  })
+  const searchedTabs = flat(searchedTree).filter((n) => n.props && n.props.role === 'tab')
+  assert.deepEqual(
+    searchedTabs.map((tab) => texts(tab).join('')),
+    [`${t('filterAll')} 1`, `${t('filterFeat')} 0`, `${t('filterIssue')} 1`, `${t('filterRefactor')} 0`],
+    'counts follow the live search scope',
+  )
+})
+
+test('Cmd/Ctrl+K focuses the expanded board search input', () => {
+  const listeners = []
+  const removed = []
+  const cleanups = []
+  let focused = 0
+  const searchInput = { focus: () => { focused += 1 } }
+  const document = {
+    addEventListener: (type, handler) => {
+      if (type === 'keydown') listeners.push(handler)
+    },
+    removeEventListener: (type, handler) => {
+      if (type === 'keydown') removed.push(handler)
+    },
+    getElementById: (id) => (id === 'trellis-kanban-search-input' ? searchInput : null),
+  }
+  const clientWithEffects = loadClient(clientSource, {
+    globals: { document },
+    react: {
+      useEffect: (effect) => {
+        const dispose = effect()
+        if (typeof dispose === 'function') cleanups.push(dispose)
+      },
+    },
+  })
+  renderViews(clientWithEffects)
+  assert.equal(listeners.length, 1, 'the expanded board registers one keydown listener')
+  let prevented = 0
+  const press = (overrides) => listeners[0]({
+    key: 'k', ctrlKey: false, metaKey: false, preventDefault: () => { prevented += 1 }, ...overrides,
+  })
+  press({ ctrlKey: true })
+  assert.equal(focused, 1)
+  press({ metaKey: true })
+  assert.equal(focused, 2)
+  press({ key: 'k' })
+  assert.equal(focused, 2, 'k without Ctrl/Cmd must not focus the search box')
+  assert.equal(prevented, 2)
+  press({ key: 'x', ctrlKey: true })
+  assert.equal(focused, 2, 'unrelated shortcuts must not steal focus')
+  assert.equal(prevented, 2)
+  for (const dispose of cleanups) dispose()
+  assert.equal(removed.length, 1, 'the listener is removed with the board')
 })
 
 // ---- expanded board: ↑↓ selection -----------------------------------------

@@ -17,7 +17,7 @@
 
 ---
 
-> **sun-Trellis fork** — this repo is forked from upstream `@banana-peeljj12/dsh-trellis` v0.5.1 and tracks DSH 0.4.0-rc.1 / Cordis 4.3.0 (the peer range still admits DSH 0.2.2-rc.5+ and 0.3.x). The package is published as `dsh-trellis-sun`; bundled skills are prefixed `dsh-trellis-sun-*` and bundled tools `dsh_trellis_sun_*`, so they coexist with an existing Trellis skill set instead of overwriting it. See [FORK.md](./FORK.md) for the divergence list.
+> **sun-Trellis fork** — this repo is forked from upstream `@banana-peeljj12/dsh-trellis` v0.5.1 and tracks DSH 0.4.0-rc.1 / Cordis 4.3.0, **supporting DSH 0.4.x only** (`>=0.4.0-rc.1 <0.5.0-0`; DSH 0.2.2 / 0.3.x are no longer supported). The package is published as `dsh-trellis-sun`; bundled skills are prefixed `dsh-trellis-sun-*` and bundled tools `dsh_trellis_sun_*`, so they coexist with an existing Trellis skill set instead of overwriting it. See [FORK.md](./FORK.md) for the divergence list.
 
 ## Overview
 
@@ -96,7 +96,7 @@ After installation, **restart the DSH service**.
 > loaded. This is a declaration problem, not a code problem: upstream once left
 > `^0.1.7-rc.1` (= `>=0.1.7-rc.1 <0.2.0-0`) on a `0.2.0-rc.2` runtime and got
 > `installation rejected` outright. If the plugin suddenly stops working after a DSH upgrade,
-> check the peer ranges first. This repository targets **DSH 0.4.0-rc.1 / Cordis 4.3.0** (the peer range also covers DSH 0.2.2-rc.5+ and 0.3.x)
+> check the peer ranges first. This repository targets **DSH 0.4.0-rc.1 / Cordis 4.3.0** (DSH `>=0.4.0-rc.1 <0.5.0-0` only; DSH 0.2.2 / 0.3.x are not supported)
 > (the Cordis 4.1.0 `waterfall` tail-argument change is fixed on this branch); see
 > [FORK.md](./FORK.md) for the divergence and
 > [`docs/ref/dsh-0.2.0-rc.2-audit.md`](docs/ref/dsh-0.2.0-rc.2-audit.md) for the upstream audit evidence.
@@ -338,7 +338,6 @@ dsh-trellis-sun/
 │   ├── meta.js             # Plugin identity, config schema, and default allowlist
 │   ├── resolve.js          # Project resolution: decides "trellis-active" from the session cwd (pure path handling)
 │   ├── settings.js         # Settings wiring: Loader-entry driven Config form read/write
-│   ├── trust.js            # Local browser-trust fence for the Web read-only API (not an auth layer)
 │   └── types/index.d.ts    # TypeScript type definitions
 ├── scripts/
 │   ├── install.mjs         # Install/wiring CLI: --reseed (legacy cleanup), --project, --fix-deps, --patch-harness

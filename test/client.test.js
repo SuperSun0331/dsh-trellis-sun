@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
+import { createClientPrimitives } from './helpers/client-primitives.js'
 
 const clientPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'client.js')
 
@@ -193,7 +194,7 @@ function loadBundle({ primitives = {}, react = {} } = {}) {
       load({ factory }) {
         client = factory((id) => {
           if (id === 'react') return makeReact
-          if (id === '@deepseek-ai/dsh-client-ui-primitives') return primitives
+          if (id === '@deepseek-ai/dsh-client-ui-primitives/client') return createClientPrimitives(makeReact, primitives)
           if (id === 'react-dom') return {}
           throw new Error('Unexpected client dependency: ' + id)
         })
@@ -360,7 +361,7 @@ test('kanban keeps inline bind and an explicit unbind action (feat-10-20, design
   // passing `fill` at the call site would be a dead argument.
   assert.match(source, /case 'play':/)
   assert.match(source, /case 'play':[\s\S]{0,200}M7 4\.5v15l13-7\.5-13-7\.5Z/)
-  assert.match(source, /renderIcon\('play', \{ size: 12, color: TB\.color\.brand, strokeWidth: 2 \}\)/)
+  assert.match(source, /renderIcon\('play', \{ size: 12, color: 'currentColor', strokeWidth: 2 \}\)/)
   assert.match(source, /case 'stop':[\s\S]{0,200}rect/)
   assert.doesNotMatch(source, /renderIcon\('play',\s*\{[^}]*fill:/)
   assert.doesNotMatch(source, /renderIcon\('stop',\s*\{[^}]*fill:/)

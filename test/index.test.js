@@ -22,7 +22,6 @@ import {
   activeTaskForSession,
   activeTaskPointer,
 } from '../lib/state.js'
-import { isTrustedApiRequest } from '../lib/trust.js'
 import {
   archiveTargetOf,
   validateArchiveArgs,
@@ -281,38 +280,6 @@ test('TRACKS contains feat, issue, refactor lanes', () => {
   assert.ok(TRACKS.feat.stages.includes('prd'))
   assert.ok(TRACKS.feat.stages.includes('design'))
   assert.ok(TRACKS.feat.stages.includes('impl'))
-})
-
-test('isTrustedApiRequest - loopback verification', () => {
-  // IPv4 loopback
-  assert.equal(isTrustedApiRequest({ host: '127.0.0.1:3080' }), true)
-  assert.equal(isTrustedApiRequest({ host: 'localhost:3080' }), true)
-  assert.equal(isTrustedApiRequest({ host: '127.0.0.2:8080' }), true)
-  // IPv6 loopback
-  assert.equal(isTrustedApiRequest({ host: '[::1]:3080' }), true)
-  // Remote host without trusted entry
-  assert.equal(isTrustedApiRequest({ host: 'example.com' }), false)
-  assert.equal(isTrustedApiRequest({ host: '192.168.1.100:3080' }), false)
-  // Missing or empty host
-  assert.equal(isTrustedApiRequest({}), false)
-  assert.equal(isTrustedApiRequest(null), false)
-})
-
-test('isTrustedApiRequest - trusted hosts allowlist', () => {
-  assert.equal(
-    isTrustedApiRequest(
-      { host: 'dsh.internal.net:3080' },
-      ['dsh.internal.net:3080']
-    ),
-    true
-  )
-  assert.equal(
-    isTrustedApiRequest(
-      { host: 'other.net:3080' },
-      ['dsh.internal.net:3080']
-    ),
-    false
-  )
 })
 
 test('readTask parses task metadata and artifacts correctly', async () => {

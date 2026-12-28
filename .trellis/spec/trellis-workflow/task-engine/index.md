@@ -236,20 +236,18 @@
   "带 Trellis 的工作区报错、其他工作区正常"。新增任何注入点都要显式给 `order`，并补一条断言其
   有限的回归测试——只断言 `name`/`text` 的测试抓不到这个回归（证据：`fix(assemble)` 那次，420 个
   测试全绿却漏了它）。
-- **只读工具掩码不要依赖 `ctx.tools.definitions()`**（DSH 0.3 起）：0.3 的 `dsh-tools` 已移除
-  `definitions()`，改用 `getAll(scope?)`；但 0.2.3 起 `restrict({ deny })` 接受任意名称（包括尚未
-  注册的工具），因此 0.3 上直接把 `restrictDenyFor(...)` 的 deny 列表传给 `agent.ctx.tools.restrict`，
-  不要用 `definitions()` 求交后得到空数组而静默跳过（证据：`test/dsh-03-compat.test.js`）。
-  DSH 0.2.2-alpha.2 起 `apply_patch` 默认启用，两个裁剪集合都必须包含它，否则可绕过只读门禁。
+- **只读工具掩码只走 `restrict({ deny })`**（DSH 0.4+）：`ctx.tools.definitions()` 已移除，`restrict({ deny })`
+  接受任意名称（包括尚未注册的工具）；直接把 `restrictDenyFor(...)` 的 deny 列表传给 `agent.ctx.tools.restrict`，
+  不要再加 `definitions()` 求交或旧宿主回退（证据：`test/dsh-03-compat.test.js`、`test/dsh-04-compat.test.js`）。
+  `apply_patch` 已纳入两个只读 deny 集，否则可绕过只读门禁。
 - **重写 `agent/pre-step` decision 必须展开原 decision**：宿主/其它插件（如 `dsh-goal-round-driver`）
   会在 `next()` 的 enter decision 上携带 `startsRequestSeries` 等字段；本插件位于 `await next()`
   之后，必须返回 `{ ...decision, messages: ... }`，禁止只构造 `{ kind: 'enter', messages }`
   而丢弃其余字段（证据：`test/dsh-03-compat.test.js`）。
-- **`system-prompt/assemble` 先读 0.3 的 `context.agent` / `context.session`**：DSH 0.3 的
-  `AssembleContext`（由 `dsh-agent` 合并扩展）显式携带 `agent?: Agent` 与 `session`；仅当 context
-  缺失时才回退 `ctx.agents.currentInitiator()`。不要把 `currentInitiator()` 当成唯一来源——在
-  agentless/preview 或未来由宿主发起的 assembly 中它会返回 `undefined`，导致 section 静默不注入
-  （证据：`test/assemble.test.js` 的 `currentInitiator is unavailable` 用例）。
+- **`system-prompt/assemble` 只读 0.4 官方 `context.agent` / `context.session`**：DSH 0.4 的
+  `AssembleContext`（由 `dsh-agent` 合并扩展）显式携带 `agent?: Agent` 与 `session`，插件直接使用；
+  不再回退 `ctx.agents.currentInitiator()`，也不再注入 `agents` 服务（证据：`test/assemble.test.js`
+  的显式 context 用例；agentless/preview 由宿主传入 `session`）。
 - 安全边界别只信"文件名/字符集"校验：路径穿越要结合 `path.relative` 强约束为直接子段。
 - 删除类操作（模板修剪、归档移动）用 `node:fs` 时必须以**硬编码相对路径 + 沙箱策略 fail-closed**
   双保险，绝不允许"扫描并删除用户内容"的宽松实现；`dsh-fs` 无 delete/move 原语是已知边界。
@@ -293,6 +291,6 @@
 
 ## DSH 0.4 兼容基线（feat-12-28-dsh-04-host-adapt 沉淀）
 
-- **版本声明与 devDependencies 同步**：`engines.dsh` 与六个 DSH peer 保持 `>=0.2.2-rc.5 <0.5.0-0`；devDependencies 对齐 DSH `0.4.0-rc.1`、Cordis `4.3.0`、Schemastery `3.21.0`。升级 DSH 时先对照官方 `docs/upgrade-guide` 命中插件使用面，再更新 `package.json` / `pnpm-lock.yaml`；不要用版本豁免冒充兼容。
+- **版本声明与 devDependencies 同步**：自 2026-12-28 官方优先收敛起，插件只面向 DSH `>=0.4.0-rc.1 <0.5.0-0`（六个 DSH peer 同）；devDependencies 对齐 DSH `0.4.0-rc.1`、Cordis `4.3.0`、Schemastery `3.21.0`。升级 DSH 时先对照官方 `docs/upgrade-guide` 命中插件使用面，再更新 `package.json` / `pnpm-lock.yaml`；不要用版本豁免冒充兼容。
 - **0.3 → 0.4 已知无破坏的接触面**：`system-prompt/assemble` 仍以 `context.agent` / `context.session` 提供上下文；`agent/pre-step` 仍允许展开 `decision` 保留 `startsRequestSeries`；`ctx.tools.restrict({ deny })` 仍接受尚未注册的工具名；`ctx.skills.registerProvider` 仍用 `list` / `get`；客户端 `plugins.bundle.config` / `conversation.session.header.utilities` / `conversation.input.dock` / `conversation.view` slot 与 `uiWorkspace.pickDirectory` / `sidebarRight.openResource` 仍在。不要为追版本删除这些兼容分支。
 - **0.4 新变化但不涉及本插件**：`agent/request-finish` 取代 `agent/request-error`、`ctx.agents.create` 取代 `ctx.agentLoop.create`、Workspace 环境 v3、辅助模型、`client-commands` / `input-trigger` 组合迁移、`@deepseek-ai/dsh-llm/types` 模块声明迁移（本包纯 JS，无 TS augmentation）。只有插件实际使用相关面时才迁移。
