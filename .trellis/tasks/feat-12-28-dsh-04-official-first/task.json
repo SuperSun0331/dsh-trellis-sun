@@ -1,0 +1,73 @@
+{
+  "title": "按 DSH 0.4 官方能力收敛插件",
+  "status": "in_progress",
+  "work": {
+    "type": "feat",
+    "mode": "standard",
+    "stage": "check",
+    "execution_lane": "standard"
+  },
+  "description": "只面向当前 DSH 0.4+（0.4.0-rc.1），把插件中可由官方 DSH 公共能力替代的 UI、配置/表单、鉴权/服务接入等收敛到官方实现；移除 0.2/0.3 兼容回退。Trellis 工作流、task.json/.trellis 协议、工具名与步骤门禁保持不变。",
+  "steps": [
+    {
+      "id": "1",
+      "title": "审计 DSH 0.4 官方能力与插件自造部分",
+      "status": "completed",
+      "spec": "对照 0.4.0-rc.1 官方文档/真实包与 lib/client.js、lib/index.js、lib/trust.js 等，列出可替换的 UI primitives、配置表单、鉴权/路由、工具和技能注册面，区分官方已有/插件自造/必须保留。",
+      "acceptance": [
+        "产出文件+行号有据的“官方已有 / 插件自造 / 必须保留”清单",
+        "每项都有替换或保留的理由与风险结论",
+        "明确不改 .trellis 协议、任务状态语义和工具名"
+      ],
+      "verification": "none",
+      "verify": false,
+      "verificationNotes": "已对照 @deepseek-ai/dsh@0.4.0-rc.1、dsh-client-ui-primitives、dsh-client-connection、dsh-host-webserver 与当前 lib/client.js、lib/index.js、lib/trust.js 完成审计；矩阵与决定写入 design.md。"
+    },
+    {
+      "id": "2",
+      "title": "完成官方优先收敛的方案设计",
+      "status": "completed",
+      "spec": "基于审计结果写 PRD、design、spec-delta；确定只面向 0.4+ 的版本下界、要删除的旧兼容分支、要替换的官方组件与服务，并明确验收标准。",
+      "acceptance": [
+        "prd 列出 In/Out scope 与可测验收标准",
+        "design 给出逐文件改动清单、官方 API 依据和回滚策略",
+        "spec-delta approved 后进入实现"
+      ],
+      "verification": "none",
+      "verify": false,
+      "verificationNotes": "PRD/design/spec-delta 已写好并经用户确认，design/spec-delta status=approved。"
+    },
+    {
+      "id": "3",
+      "title": "按批准方案实施官方优先收敛",
+      "status": "completed",
+      "spec": "仅按批准的 design 修改插件；用官方 primitives/服务替换自造实现，收紧版本声明到 DSH 0.4+，移除不再需要的旧兼容分支；保持 Trellis 核心语义与数据格式兼容。",
+      "acceptance": [
+        "manifest 只声明支持当前 DSH 0.4+",
+        "UI/配置/鉴权等收敛项按官方公共 API 落地，无私有导出抄写",
+        "Trellis 任务、步骤门禁与工具行为回归通过"
+      ],
+      "verification": "ai",
+      "verify": true,
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "已按批准方案实施：engines/peers 收紧到 DSH >=0.4.0-rc.1 <0.5.0-0；删除 definitions()/currentInitiator() 回退与 agents 注入；路由 auth:'required' 并删除 lib/trust.js；客户端改用官方 primitives/client 的 Modal/Button/Checkbox/Tag/ShortcutKeys/Input/SegmentedControl。npm test 445 pass / 0 fail / 0 skipped；node --check lib/index.js lib/client.js 通过。"
+    },
+    {
+      "id": "4",
+      "title": "补测试、全量验证与收尾归档",
+      "status": "completed",
+      "spec": "更新/补充针对官方组件替换与旧兼容移除的测试，运行全量测试和可执行的宿主验证，更新文档与 spec 并完成评审/检查/归档。",
+      "acceptance": [
+        "相关测试通过且能证明官方替换后的契约",
+        "全量测试及 lint/语法/差异检查通过",
+        "文档、评审、check 与归档完成"
+      ],
+      "verification": "ai",
+      "verify": true,
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "独立 review 两轮：round 2 status=passed；R1 计数回归与 R2 宿主版本文档错误已修复，R3/R4 已修，R5 以 wontfix+残余人工验证记录，R6/R7 测试缺口已在 check 阶段补齐。npm test 446 pass / 0 fail / 0 skipped；node --check 全部 exit 0；git diff --check exit 0；spec-delta 11/11 从 HEAD 机械合并结果与当前 spec 逐字一致，合并记录已填 applied。未做真实浏览器视觉验收（已明示）。"
+    }
+  ]
+}
