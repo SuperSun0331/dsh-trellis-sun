@@ -1,0 +1,60 @@
+{
+  "title": "适配 DSH 0.4.0-rc.1 并保留 0.3.x 兼容",
+  "status": "in_progress",
+  "work": {
+    "type": "feat",
+    "mode": "standard",
+    "stage": "check",
+    "execution_lane": "standard"
+  },
+  "description": "针对 npm 最新版 DSH 0.4.0-rc.1 更新 dsh-trellis-sun 的宿主兼容面（依赖、宿主 API/事件/slot/skill provider/工具等），保留当前桌面 0.3.0-rc.5 兼容回归；不改与兼容无关的信息/产品功能。",
+  "steps": [
+    {
+      "id": "1",
+      "title": "盘点 DSH 0.3 → 0.4 官方变更并比对插件使用面",
+      "status": "completed",
+      "spec": "读取 0.4.0-rc.1 官方升级指南与包源码，核对插件实际依赖、事件、工具、slots、技能和构建产物，形成差异清单。",
+      "acceptance": [
+        "列出每个影响本插件的 breaking change 与对应代码位置",
+        "确认 0.4.0-rc.1 下包解析与现有测试基线",
+        "明确不改信息/产品功能的范围边界"
+      ],
+      "verification": "none",
+      "verify": false,
+      "verified": false,
+      "verificationNotes": "已读 @deepseek-ai/dsh@0.4.0-rc.1 docs/upgrade-guide（v0.3.0-rc.4、v0.4.0-alpha.1/2/3）与 npm 真实包类型/源码；插件实际接触面未命中破坏，结论写入 design.md/FORK 计划。"
+    },
+    {
+      "id": "2",
+      "title": "完成 DSH 0.4.0-rc.1 适配实现",
+      "status": "completed",
+      "spec": "将 devDependencies 与兼容声明更新到 0.4.0-rc.1，并修复升级指南命中的插件代码问题；保持 0.3.x 行为兼容。",
+      "acceptance": [
+        "package.json/锁文件与官方 0.4.0-rc.1 依赖一致",
+        "插件在 0.4.0-rc.1 契约下所有受影响面均通过真实契约或回归测试",
+        "不修改无关功能与信息展示"
+      ],
+      "verification": "ai",
+      "verify": true,
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "package.json: engines.dsh 与 6 DSH peers 上界放宽至 <0.5.0-0；devDeps DSH 0.4.0-rc.1 / Cordis 4.3.0 / Schemastery 3.21.0。清空旧 virtual store 后重建 pnpm-lock.yaml（0.3.0-rc.4 残影=0）；npx pnpm@10.20.0 install --frozen-lockfile exit=0；lib/ 无改动。"
+    },
+    {
+      "id": "3",
+      "title": "补齐 0.4 回归测试并执行全量验证",
+      "status": "completed",
+      "spec": "新增针对 0.4 语义的契约测试，运行全量测试与语法检查，更新文档与适配记录。",
+      "acceptance": [
+        "新增测试在旧语义下会失败、在 0.4 适配后通过",
+        "npm test 全绿且无跳过项掩盖失败",
+        "README/FORK/CHANGELOG 等必要文档同步"
+      ],
+      "verification": "ai",
+      "verify": true,
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "新增 test/dsh-04-compat.test.js 4 条（版本声明、已装版本、real defineTool、real createUserMessage+breadcrumb）；node --test 全量 450 pass / 0 fail / 0 skipped；变异：旧上界 <0.4.0-0 使新测试 1 条失败、恢复后全绿；node --check 与 git diff --check 通过；README/FORK/CHANGELOG 已同步。"
+    }
+  ]
+}
