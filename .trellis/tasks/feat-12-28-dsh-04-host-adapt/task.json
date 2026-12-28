@@ -1,6 +1,6 @@
 {
   "title": "适配 DSH 0.4.0-rc.1 并保留 0.3.x 兼容",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "standard",
