@@ -1,10 +1,10 @@
 {
   "title": "codebase-memory 随 Trellis 项目按需启用并按 workspace 建索引",
-  "status": "planning",
+  "status": "in_progress",
   "work": {
     "type": "issue",
     "mode": "standard",
-    "stage": "analyze",
+    "stage": "fix-note",
     "execution_lane": "standard"
   },
   "description": "修复 GitHub issue #12：codebase-memory 仍是 profile 全局 MCP 挂载，所有会话暴露 17 个工具，且 cwd 固定导致 Trellis 项目（如 C:/Code/DSH）没有索引。目标：按 Trellis 项目/当前会话 workspace 启用图查询并绑定/索引该 workspace，非 Trellis 会话不暴露这些工具，失败时保留 grep/glob/read 降级与可操作诊断。"
