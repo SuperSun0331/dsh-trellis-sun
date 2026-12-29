@@ -37,6 +37,7 @@
 - **结构化阶段流转**：提供特性开发（feat）、缺陷修复（issue）与代码重构（refactor）三条标准阶段轨道，引导模型逐步推进。
 - **统一执行清单**：以任务根目录下的 `task.json.steps` 作为唯一的执行状态依据，避免分散维护清单带来的状态不一致。
 - **质量验收门禁**：细化步骤流转状态（`pending`、`in_progress`、`verifying`、`blocked`、`completed`），支持区分自动化测试（AI 验证）与人工审批卡点，并在任务完结时严格检查验收状态。
+- **子代理角色模型（官方 `auxiliary-model`）**：三个按角色命名的子代理工具 `dsh_trellis_sun_subagent_review`（证据型 code review）、`dsh_trellis_sun_subagent_doc_review`（文档小审/大审）、`dsh_trellis_sun_subagent_impl`（实现子代理）通过 DSH 0.4 官方 `@deepseek-ai/dsh-auxiliary-model` 的三个任务槽取模型：默认跟随主模型；在 设置 → 模型 配置共享辅助模型、在 插件 → dsh-trellis-sun → 设置 按角色选择“跟随主模型 / 跟随辅助模型 / 固定 provider+model”（可设推理等级）。每次委派动态解析，无辅助模型服务或解析失败时回退父模型继承；角色工具不可用时回退官方 `subagent`；`subagent_fork` 不支持模型选择。
 - **可选规划期只读保护**：开启配置项后，可在方案获批前于运行时过滤掉代码写工具（`write` / `edit` / `apply_patch`），仅开放文档受控修改通道，确保方案敲定后再动代码。
 - **会话级状态隔离**：各会话的任务绑定关系独立存储在 `.trellis/.runtime/sessions/` 中，多会话与并发子代理并行工作时互不串扰。
 - **父子任务树**：`task_create` / `task_update` 可传 `parentSlug`（`null` 清除）建立单父子关系；看板浮层与大看板按父子链缩进折叠展示（默认折叠、搜索强制展开，键盘导航只覆盖可见行），子任务状态变更自动聚合父任务的 `status`/steps（已完成父不重写、归档父跳过）。
@@ -276,6 +277,9 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 - **`dsh_trellis_sun_task_skip`**：经用户同意后，在当前会话跳过 Trellis 工作流约束，直接放行全量工具权限。
 - **`dsh_trellis_sun_state`**：诊断并返回当前项目的 Trellis 运行时状态与任务信息。
 - **`dsh_trellis_sun_ui_update`**：主动刷新 Web 界面顶部的阶段徽章状态。
+- **`dsh_trellis_sun_subagent_review`**：按角色委派独立 code review 子代理（证据型审查 → `review.md`）；模型由辅助模型任务 `trellis-code-review` 决定，默认主模型。
+- **`dsh_trellis_sun_subagent_doc_review`**：按角色委派独立文档审阅子代理（小审子代理路径 / 大审 D1–D7）；模型由辅助模型任务 `trellis-doc-review` 决定，默认主模型。
+- **`dsh_trellis_sun_subagent_impl`**：按角色委派实现子代理；模型由辅助模型任务 `trellis-impl` 决定，默认主模型。三个角色工具仅在 `subagents` 服务可用时注册，参数为 `description` / `name` / `prompt`，输出 `{ kind: 'activation', name }`。
 
 ---
 

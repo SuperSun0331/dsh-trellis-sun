@@ -37,6 +37,7 @@ In complex, multi-turn AI coding workflows, typical pain points include:
 - **Structured Stage Progression**: Standardized workflow tracks for feature development (`feat`), bug fixes (`issue`), and code refactoring (`refactor`).
 - **Single Execution Contract**: Uses `task.json.steps` as the single authoritative source of truth for step statuses, preventing checklist divergence.
 - **Verification Gates**: Standard step states (`pending`, `in_progress`, `verifying`, `blocked`, `completed`) with explicit support for automated AI testing and human sign-off gates before marking steps complete.
+- **Per-role subagent models (official `auxiliary-model`)**: three role-named subagent tools — `dsh_trellis_sun_subagent_review` (evidence-based code review), `dsh_trellis_sun_subagent_doc_review` (small/big document review) and `dsh_trellis_sun_subagent_impl` (implementation) — take their model from three DSH 0.4 official `@deepseek-ai/dsh-auxiliary-model` task slots: they follow the primary model by default; configure the shared auxiliary model under Settings → Models and each role under Plugins → dsh-trellis-sun → Settings ("follow primary / follow auxiliary / pin provider+model", optional reasoning effort). The route resolves per delegation; without the auxiliary-model service or on resolution failure the child falls back to parent inheritance. When a role tool is unavailable, fall back to the official `subagent`; `subagent_fork` does not support model selection.
 - **Optional Read-Only Planning**: When enabled via settings, code-writing tools (`write` / `edit`) are filtered out during planning phases, leaving only a sandboxed artifact channel for design documentation.
 - **Session-Level Isolation**: Session pointers are stored independently under `.trellis/.runtime/sessions/`, preventing multi-session or subagent race conditions.
 - **Parent-Child Task Tree**: `task_create` / `task_update` accept `parentSlug` (`null` clears it) to establish a single-parent link; the popover and expanded board render indented, collapsible trees (folded by default, force-expanded while searching, keyboard navigation only over visible rows), and child status changes cascade to the parent's `status`/steps (completed parents stay untouched; archived parents are skipped).
@@ -272,6 +273,9 @@ The plugin registers the following specialized tools:
 - **`dsh_trellis_sun_task_skip`**: Skips the Trellis workflow for the active session upon user approval, unlocking write tools.
 - **`dsh_trellis_sun_state`**: Inspects and reports Trellis runtime state and task information for the current workspace.
 - **`dsh_trellis_sun_ui_update`**: Manually refreshes the web header phase chip.
+- **`dsh_trellis_sun_subagent_review`**: Delegates an independent code-review subagent for the role (evidence-based review → `review.md`); the model follows auxiliary task `trellis-code-review` (default: primary).
+- **`dsh_trellis_sun_subagent_doc_review`**: Delegates an independent document-review subagent (delegated small review / big review D1–D7); the model follows auxiliary task `trellis-doc-review` (default: primary).
+- **`dsh_trellis_sun_subagent_impl`**: Delegates an implementation subagent; the model follows auxiliary task `trellis-impl` (default: primary). All three role tools are registered only when the `subagents` service is available; parameters are `description` / `name` / `prompt`, output is `{ kind: 'activation', name }`.
 
 ---
 

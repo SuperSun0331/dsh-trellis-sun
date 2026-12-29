@@ -9,3 +9,11 @@
 - insert:
     - id: dsh-trellis-sun
       name: 'dsh-trellis-sun'
+    # 按角色的子代理模型偏好行（由 lib/subagent-models.js 的 AuxiliaryModel.bindSlot 声明任务）；
+    # 不写 config：沿用任务声明的默认（primary / inherit），用户在「插件 → dsh-trellis-sun → 设置」覆盖。
+    - id: auxiliary-model-trellis-code-review
+      name: '@deepseek-ai/dsh-auxiliary-model/slot'
+    - id: auxiliary-model-trellis-doc-review
+      name: '@deepseek-ai/dsh-auxiliary-model/slot'
+    - id: auxiliary-model-trellis-impl
+      name: '@deepseek-ai/dsh-auxiliary-model/slot'

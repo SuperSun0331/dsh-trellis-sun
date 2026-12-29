@@ -291,9 +291,9 @@
 
 ## DSH 0.4 兼容基线（feat-12-28-dsh-04-host-adapt 沉淀）
 
-- **版本声明与 devDependencies 同步**：自 2026-12-28 官方优先收敛起，插件只面向 DSH `>=0.4.0-rc.1 <0.5.0-0`（六个 DSH peer 同）；devDependencies 对齐 DSH `0.4.0-rc.1`、Cordis `4.3.0`、Schemastery `3.21.0`。升级 DSH 时先对照官方 `docs/upgrade-guide` 命中插件使用面，再更新 `package.json` / `pnpm-lock.yaml`；不要用版本豁免冒充兼容。
+- **版本声明与 devDependencies 同步**：自 2026-12-28 官方优先收敛起，插件只面向 DSH `>=0.4.0-rc.1 <0.5.0-0`（七个 DSH peer 同，含 `@deepseek-ai/dsh-auxiliary-model`）；devDependencies 对齐 DSH `0.4.0-rc.1`、Cordis `4.3.0`、Schemastery `3.21.0`。升级 DSH 时先对照官方 `docs/upgrade-guide` 命中插件使用面，再更新 `package.json` / `pnpm-lock.yaml`；不要用版本豁免冒充兼容。
 - **0.3 → 0.4 已知无破坏的接触面**：`system-prompt/assemble` 仍以 `context.agent` / `context.session` 提供上下文；`agent/pre-step` 仍允许展开 `decision` 保留 `startsRequestSeries`；`ctx.tools.restrict({ deny })` 仍接受尚未注册的工具名；`ctx.skills.registerProvider` 仍用 `list` / `get`；客户端 `plugins.bundle.config` / `conversation.session.header.utilities` / `conversation.input.dock` / `conversation.view` slot 与 `uiWorkspace.pickDirectory` / `sidebarRight.openResource` 仍在。不要为追版本删除这些兼容分支。
-- **0.4 新变化但不涉及本插件**：`agent/request-finish` 取代 `agent/request-error`、`ctx.agents.create` 取代 `ctx.agentLoop.create`、Workspace 环境 v3、辅助模型、`client-commands` / `input-trigger` 组合迁移、`@deepseek-ai/dsh-llm/types` 模块声明迁移（本包纯 JS，无 TS augmentation）。只有插件实际使用相关面时才迁移。
+- **0.4 新变化但不涉及本插件**：`agent/request-finish` 取代 `agent/request-error`、`ctx.agents.create` 取代 `ctx.agentLoop.create`、Workspace 环境 v3、`client-commands` / `input-trigger` 组合迁移、`@deepseek-ai/dsh-llm/types` 模块声明迁移（本包纯 JS，无 TS augmentation）。只有插件实际使用相关面时才迁移；辅助模型已用于 Trellis 子代理角色模型（见文末“Trellis 子代理角色模型”节）。
 
 ## 人工验收签收（feat-12-29-human-gate-approval 沉淀）
 
@@ -306,3 +306,14 @@
 - **记录层默认 fail-closed**：`createTaskRecord` / `updateTaskRecord` 未注入审批回调却遇到新增人工签收时必须返回 `ok:false`，防止绕过工具层直写；审批通过不改变 `applyStepUpdate` 的纯函数两阶段门禁（仍先签收、后完成）。
 - **提示词与文档同步**：`lib/breadcrumb.js` 的 human 步骤提示、`skills/**`、`README.md`/`README_EN.md`、`CHANGELOG.md` 必须同步为“调用 task_update 申请官方人工审批 → 用户批准 → 落签收；子智能体交回父会话”，不得残留“模型填 `verifiedBy:'human'` 即算用户确认”的旧引导。
 - 回归锚点：`test/human-gate-approval.test.js`（mount 级：payload 契约、多签收合并、重复不弹卡、校验/阶段耦合/门禁/Git 失败的 0-ask、错误映射、父会话接续、create 零写入；以及记录层回调顺序/零写入/门禁 0-ask 用例）与 `test/native-steps.test.js`（`collectNewHumanSignoffs` 纯函数 + `formatStepPrompt` 新文案）。
+
+## Trellis 子代理角色模型（feat-12-29-trellis-subagent-models 沉淀）
+
+- **角色槽与工具一一对应**：`trellis-code-review` ↔ `dsh_trellis_sun_subagent_review`（证据型 code review）；`trellis-doc-review` ↔ `dsh_trellis_sun_subagent_doc_review`（文档小审子代理路径 / 文档大审 D1–D7）；`trellis-impl` ↔ `dsh_trellis_sun_subagent_impl`（实现/交付子代理）。技能按角色派发时必须调用对应工具；角色工具不可用时回退官方 `subagent`；`subagent_fork` 官方不支持模型选择，不覆盖。
+- **官方辅助模型槽是唯一模型来源**：`lib/subagent-models.js` 对每个角色调用 `AuxiliaryModel.bindSlot(ctx, { id, label, defaultModel: 'primary', defaultEffort: 'inherit' })`（label 为 `LocalizedText`，含 `en` 与 `zh`）；bundle `cordis.patch.yml` 必须同时插入 `auxiliary-model-trellis-code-review` / `auxiliary-model-trellis-doc-review` / `auxiliary-model-trellis-impl` 三行（name `@deepseek-ai/dsh-auxiliary-model/slot`，无固定 `config`，默认主模型）。用户可在 设置 → 模型 配共享辅助模型、在 插件 → dsh-trellis-sun → 设置 配各角色。**禁止**为角色新增 Trellis 自有模型配置字段，或让角色工具暴露 `provider`/`model`/`reasoning_effort` 参数。
+- **每次委派动态 resolve，禁止在挂载时固化**：官方 `dsh-tool-subagent` 的 `agentOptions` 在挂载时静态固定且不读辅助模型槽，不能通过再挂它的实例实现本机制；角色工具在 `execute` 内调用 `slot.resolve(parentRoute 或 lazy reader, signal)`，把 `selection.route` 的 `provider`/`model` 与 `selection.requestedEffort`（若有）组成 `agentOptions` 传给 `ctx.subagents.startActivation({ provider: 'spawn', delivery: 'parent', label, name?, prompt: [{ type: 'text', text }], parent, signal, agentOptions?, maxDepth? })`；`maxDepth` 取 `ctx.subagents.resolveMaxDepth(undefined)` 的结果，不硬编码。
+- **默认与回退语义**：槽解析出的 `provider`/`model` 与父 agent 的 `model.current()` 相同且无 `requestedEffort` 时，**省略** `agentOptions`（与官方 `subagent` 继承父模型/强度一致）；没有 `auxiliaryModel` 服务或 `slot.resolve` 抛错（`AUXILIARY_MODEL_UNAVAILABLE` 等）时同样省略并继续委派（父 Agent 无模型时由官方启动校验以 `MODEL_UNAVAILABLE` 拒绝，插件不吞、不阻断）；`signal` 中止不吞、重新抛出；固定路由无效或模型不支持工具调用/强度时由官方 `startActivation` 报错并原样传播，不静默回退。
+- **工具声明对齐官方 spawn 工具**：角色工具必须声明 `host: 'independent'`（否则在显式 exec-host 选择非本机执行主机的会话里于策略前以 `HOST_UNSUPPORTED` 失败），并共享官方委托 `guidance`（section `tool:subagent`、order `TOOL_SUBAGENT`），让角色工具进入 DSH 委托指引列表；不额外注册深度系统提示（超出深度时官方 `startActivation` 仍按 maxDepth 拒绝并原样报错）。
+- **注册与失败边界**：角色工具只在 `ctx.inject(['subagents'], ...)` 子 fiber 注册并在卸载时注销；`subagents` 缺失时 3 个工具不出现、其它功能照旧；`lib/index.js` 顶层 `inject` 保持 `['fs', 'skills', 'tools']`；无调用 agent（`exec.agent` 缺失）时抛带 `[trellis/subagent_model]` 前缀的可操作错误且不调用 `startActivation`。
+- **依赖与清单**：`@deepseek-ai/dsh-auxiliary-model` 为 optional peer（`>=0.4.0-rc.1 <0.5.0-0`）+ devDependency `0.4.0-rc.1`；`test/dsh-04-compat.test.js` 的 DSH 包列表同步；`pnpm-lock.yaml` 同批更新。
+- 回归锚点：`test/subagent-models.test.js`（3 工具与 3 槽声明、`host: 'independent'`/共享 guidance、无 subagents 不注册、默认为主模型不带 agentOptions、auxiliary 自动命中/固定模型/推理等级、偏好变更即生效、解析失败回退与直接单测、中止、无 agent、错误传播、maxDepth、manifest/patch/技能/README 断言）。

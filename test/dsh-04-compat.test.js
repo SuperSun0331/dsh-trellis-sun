@@ -13,6 +13,7 @@ const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
 
 const DSH_PACKAGES = [
   '@deepseek-ai/dsh-agent',
+  '@deepseek-ai/dsh-auxiliary-model',
   '@deepseek-ai/dsh-fs',
   '@deepseek-ai/dsh-llm',
   '@deepseek-ai/dsh-session',
