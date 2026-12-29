@@ -1,6 +1,6 @@
 {
   "title": "codebase-memory 随 Trellis 项目按需启用并按 workspace 建索引",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "issue",
     "mode": "standard",
