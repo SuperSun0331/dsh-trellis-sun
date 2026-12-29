@@ -54,6 +54,7 @@ const FIELDS = [
   'injectSpecIndex',
   'docFileBudgetKB',
   'docTotalBudgetKB',
+  'codebaseMemory',
 ]
 
 test('the entry carries a Config schema describe() can read', () => {

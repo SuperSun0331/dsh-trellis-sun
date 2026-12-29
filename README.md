@@ -46,7 +46,7 @@
 - **spec 增量提案（spec-delta）**：feat 轨道的 `design` 阶段与 `design.md` 同时产出 `spec-delta.md`——按 ADDED / MODIFIED / REMOVED 写清「本次改动对常驻 spec 的增量」，**两者都批准后才进 impl**；归档时由 `dsh-trellis-sun-finish-work` 逐条机械合并进常驻 spec，旧文本必须与目标文件逐字一致、章节锚点必须存在且不重复，任何一条对不上就**停下询问**，禁止静默合并。它与「实施后复盘教训」（`update-spec`）是两件不同的事。
 - **可核对的 check 与证据型 review**：check 的改动集由 `git diff` 确定性算出（不许凭记忆）、按路径查表取规则、逐文件覆盖清单漏一个不收工、工具失败一律按错误上报；review 固定在 Git 快照上，要求 file:line + 原文引用 + 实际输出三件套，证据不足降级为「疑似」，多轮不收敛转人工。节奏分两级——随任务的小 review 管深，版本冻结时的打板大 review 管广（调用外部 OCR 工具，机制抄进技能而工具不进插件）。
 - **文档审查也分两级**：小审 S1–S4（引用能落地 / 无占位与空洞 / 验收可测 / 文内自洽）随任务跑，结论写进 `review.md` 的「文档审查」节，不新建产物文件，S1–S3 命中未处理不得判 review passed；大审 D1–D7 在版本冻结时由 `dsh-trellis-sun-doc-review` 跑，出覆盖图 + 七维发现 + 需外部核对清单，报告落 `.trellis/reviews/`、以 `draft` 开工待人复核，不卡任何门禁。维度与证据规则只在 `skills/_templates/doc-review.md` 一处定义。
-- **图查询作外部依赖**：可选接入 `codebase-memory-mcp`（用 DSH 内置 MCP 客户端原生挂载），design 查分层与波及面、impl 前查模块图、check 枚举受影响包；共享协议写在 `skills/_templates/graph-queries.md`（索引纪律、有界重试、stale-daemon 与 Windows DACL 陷阱、降级口径）。未安装、无索引或查询失败时按降级口径退回文本检索；Qt 工程的解析精度尚未实测，不做承诺。
+- **图查询作外部依赖**：可选接入 `codebase-memory-mcp`（用 DSH 内置 MCP 客户端原生挂载，由插件按 Trellis 会话/项目根动态启用：allowlist 会话各自以 `cwd`=项目根挂载，非 Trellis 会话不暴露图工具），design 查分层与波及面、impl 前查模块图、check 枚举受影响包；共享协议写在 `skills/_templates/graph-queries.md`（索引纪律、有界重试、stale-daemon 与 Windows DACL 陷阱、降级口径）。未安装、无索引或查询失败时按降级口径退回文本检索；Qt 工程的解析精度尚未实测，不做承诺。
 - **产物白名单分层**：交付文档写入通道只认当前流程产出的 10 个产物，另保留 4 个历史名（`implement.md` / `checklist.yaml` / `check.md` / `design-review.md`）供存量任务更新——工具描述把两者分开标注，新任务不会照着白名单写一个必然被播种剪除的文件。
 
 ---
@@ -260,7 +260,9 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 - **before-dev**：impl 前对涉及模块查一次图，把相关文件与调用边作为上下文交给实现；
 - **check**：跨包一致性检查用图枚举受影响包，替代 grep 猜范围。
 
-连接方式只用 DSH 内置 `@deepseek-ai/dsh-mcp-client` 原生挂载（stdio 直接指向二进制）。前置检查：`codebase-memory-mcp --version` 打得出版本才算装了；`cli list_projects` 能起、`index_status --project` 的 `indexed_at` 是近期的、重建索引后时间戳前移。未安装、无索引、查询失败一律按文档里的降级口径退回 `grep` / `glob` / `read`，并在产物里写明「图服务未安装 / 未验证」。Qt 工程的解析精度还没有实测，Qt 层的关键结论必须另有文本或运行时证据支撑。
+连接方式只用 DSH 内置 `@deepseek-ai/dsh-mcp-client` 原生挂载（stdio 直接指向二进制）。**挂载由 `dsh-trellis-sun` 按会话管理**：不要再在 profile 的 `cordis.patch.yml` 里写全局 `codebase-memory-mcp` 行；allowlist 命中的 agent 在自己的作用域下挂载一个以命中项目根为 `cwd` 的实例，同时遮蔽从全局继承的 `mcp__codebase_memory__*` 工具；非 Trellis 会话不启动 MCP 进程、也看不到这些工具。相关配置在 插件 → dsh-trellis-sun → 设置 的 `codebaseMemory`（`enabled` / `command` / `args` / `env` / `startupTimeoutMs` / `toolCallTimeoutMs`），本机 `env` 指向 `C:\cbm-home\profile` 以避开 AppData DACL 限制。
+
+前置检查：`codebase-memory-mcp --version` 打得出版本才算装了；`cli list_projects` 能起、`index_status --project` 的 `indexed_at` 是近期的、重建索引后时间戳前移。当前项目没有索引时，在会话里调用 `index_repository`（`repo_path` 传项目根）建立索引，再用 `index_status` 确认。未安装、无索引、查询失败一律按文档里的降级口径退回 `grep` / `glob` / `read`，并在产物里写明「图服务未安装 / 未验证」。Qt 工程的解析精度还没有实测，Qt 层的关键结论必须另有文本或运行时证据支撑。
 
 ---
 

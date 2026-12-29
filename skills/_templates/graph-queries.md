@@ -12,6 +12,16 @@
 | 工具名 | 会话里呈现为 `mcp__<server>__<tool>`；下文用不带前缀的短名，实际调用前以当前工具列表为准 |
 | 数据边界 | 本地进程、本地索引；**禁止**把代码发往云端或 managed 端点 |
 
+### 按会话/项目自动挂载（`dsh-trellis-sun` 负责）
+
+- **不要再用 profile 级全局挂载（在 `cordis.patch.yml` 里直接写死一个 `codebase-memory-mcp` 实例）**。profile 级挂载的 `cwd` 在宿主启动时就固定了，只会自动监视一个仓库，还会把 17 个图工具暴露给所有会话。
+- `dsh-trellis-sun` 读取 `codebaseMemory` 配置（`enabled`、`command`、`args`、`env`、`startupTimeoutMs`、`toolCallTimeoutMs`，默认命令 `codebase-memory-mcp`），在 **agent/session 创建时及每轮 pre-step** 按当前会话 `cwd`：
+  1. 命中 Trellis `allowlist` → 在该 agent 自己的作用域下挂载一个 stdio MCP 客户端（`failOnStartupError: false`），**`cwd` = 命中的项目根**，因此服务自动监视并索引当前 workspace；
+  2. 未命中 `allowlist`（非 Trellis 会话）→ 不启动任何 MCP 进程，并用 `agent.ctx.tools.restrict({ deny })` 遮蔽从全局继承的 `mcp__codebase_memory__*` 工具（内置 17 个 + 运行时发现的同前缀工具）；
+  3. 所有会话都遮蔽继承的全局图工具，只保留本会话按项目挂载的那一份；离开项目、切换 cwd、关闭 `codebaseMemory.enabled` 或 dispose 时拆除挂载。
+- 若一个项目尚未建索引，在该会话调用 `index_repository`（`repo_path` 传当前项目根 / 当前 workspace）建立索引；也可直接给它传绝对路径，不要传仓库短名。随后用 `index_status` 确认 `status: ready` 与 `watch.watched: true`。
+- 若本会话的图工具缺席：按下面「降级」退回 `grep` / `glob` / `read`，并检查（a）当前项目是否在 allowlist、（b）`codebaseMemory.enabled` 是否为 true、（c）`command` / `env` 是否指向本机可用的二进制和硬化 profile（见「环境前置」）。图工具缺席不是「没索引」，不要反复重建。
+
 主要工具（名字取自 0.12.1 二进制自报的 `--help`，共 17 个；以下四个是各阶段实际会用的）：
 
 - `get_architecture`（分层与模块骨架，`--aspects` 控制详略）

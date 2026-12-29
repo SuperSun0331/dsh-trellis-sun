@@ -16,7 +16,7 @@
 | `peerDependencies` | 未声明 DSH（隐式为基线） | 显式 `>=0.4.0-rc.1 <0.5.0-0`（仅 DSH 0.4.x） |
 | `engines` | 无 `dsh` 字段 | `dsh: ">=0.4.0-rc.1 <0.5.0-0"` + `node: "^24.22.3 \|\| >=26.13.1"` |
 | Schemastery | 3.18.4 | 3.21.0 |
-| `peerDependenciesMeta` | 仅 `dsh-settings` optional | 9 条全部 optional（宿主提供） |
+| `peerDependenciesMeta` | 仅 `dsh-settings` optional | 11 条全部 optional（宿主提供） |
 
 **DSH 0.4.0-rc.1 适配结论（2026-12-28）**：已逐条阅读
 `@deepseek-ai/dsh@0.4.0-rc.1` 的 `docs/upgrade-guide`（`v0.3.0-rc.4`、`v0.4.0-alpha.1/.2/.3`）
@@ -105,6 +105,16 @@ subagent 来源、拒绝/关闭/中止一律 fail-closed（`[trellis/human_gate]
 `ctx.subagents.startActivation`（`spawn`、`delivery: 'parent'`）；无 `auxiliaryModel`
 服务或解析失败时回退父模型继承；角色工具声明 `host: 'independent'` 并共享官方
 `tool:subagent` guidance。`subagent_fork` 不支持模型选择，不覆盖。
+
+**图查询按会话/项目按需挂载（2026-12-29，GitHub #12）**：新增 `lib/codebase-memory.js` 与 `codebaseMemory` 配置
+（`enabled` / `command` / `args` / `env` / `startupTimeoutMs` / `toolCallTimeoutMs`）。插件在 `agent/created`
+与每轮 `agent/pre-step` 按会话 `cwd`  reconcile：allowlist 命中的 Trellis 会话通过官方
+`@deepseek-ai/dsh-scope` 在 agent 作用域下挂载一个以项目根为 `cwd` 的 `@deepseek-ai/dsh-mcp-client`
+stdio 实例；所有会话用 `agent.ctx.tools.restrict({ deny })` 遮蔽从 profile 全局继承的
+`mcp__codebase_memory__*` 工具（17 个已知 + 运行时发现的同前缀工具）。离开项目、切换 `cwd`、
+关闭 `codebaseMemory.enabled` 或 dispose 时拆除挂载；非 Trellis 会话不启动 MCP，保留
+`grep`/`glob`/`read` 降级。授权来源判定只看 allowlist（不再依赖 profile 全局挂载）。新增 optional peers +
+devDependencies `@deepseek-ai/dsh-mcp-client` 与 `@deepseek-ai/dsh-scope`（`0.4.0-rc.1`）。
 
 **刻意不改**的部分：
 
