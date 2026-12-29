@@ -16,6 +16,10 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 
 按 **DSH 0.4 官方能力优先** 收敛，并把支持范围收紧为 **DSH `>=0.4.0-rc.1 <0.5.0-0`**（Cordis `>=4.3.0`、Schemastery `>=3.21.0`）。Trellis 工作流、`.trellis` 数据、工具名与步骤门禁保持不变。
 
+## 功能
+
+- **人工验收签收走 DSH 官方问答审批（`verification: 'human'`）**：`dsh_trellis_sun_task_update` / `dsh_trellis_sun_task_create` 引入新增人工签收（effective verification 为 `human` 且持久化前同 id 步骤没有 `verified: true` + `verifiedBy: 'human'`）时，先经官方 `ctx.get('userQuestions').ask()` 以 `intent: { kind: 'approval' }` 发起单个阻塞式问答（`确认通过 / Approve`、`驳回 / Reject`，中英双语 question/detail/labels；DSH 0.4.0-rc.1 的 Web 按通用问答卡呈现，不依赖 `intent.display`）；用户批准后才落盘，且审批发生在全部校验与完成/Git 门禁之后、首次写盘之前。无调用 agent、无 `userQuestions` 服务、子智能体来源（官方 `DELEGATED_CALLER`）、headless 无应答者（`NO_PROVIDER`）、驳回/跳过/关闭/中止/应答者异常（`PROVIDER_ERROR`）一律 fail-closed：返回 `[trellis/human_gate]` 错误、零写入（`task_create` 被拒时不产生目录/模板/runtime pointer）。已签收后的完成调用与重复签收不再询问；子智能体交回父会话/用户处理；保留两阶段门禁。审批不进入 `userQuestions` 投影、不产生额外审计。
+
 ## 兼容性
 
 - **仅支持 DSH 0.4.x**：`engines.dsh` 与六个 DSH peer 下界抬到 `0.4.0-rc.1`，不再兼容 0.2.2 / 0.3.x；删除 `ctx.tools.definitions()`、`currentInitiator()` 旧宿主回退与 `agents` 注入。
@@ -32,6 +36,10 @@ dsh-trellis-sun 各版本发布日志汇总（v0.5.1 及以前为上游 `@banana
 ## Unreleased — 2026-12-28
 
 Converge on **official DSH 0.4 capabilities first** and tighten support to **DSH `>=0.4.0-rc.1 <0.5.0-0`** (Cordis `>=4.3.0`, Schemastery `>=3.21.0`). Trellis workflows, `.trellis` data, tool names, and step gates are unchanged.
+
+## Features
+
+- **Human verification sign-off goes through DSH's official user-questions approval**: when `dsh_trellis_sun_task_update` / `dsh_trellis_sun_task_create` introduces a NEW human sign-off (effective verification `human` with `verified: true` + `verifiedBy: 'human'` not already persisted for that step id), the plugin first asks the user through `ctx.get('userQuestions').ask()` with `intent: { kind: 'approval' }` — one blocking question with `确认通过 / Approve` and `驳回 / Reject` labels and bilingual question/detail/labels (the DSH 0.4.0-rc.1 Web renders it as the generic question card; `intent.display` is not relied upon). Only user approval writes the sign-off, and the request happens after all validation plus completion/Git gates and before the first write. Missing calling agent, missing `userQuestions` service, delegated-subagent origin (`DELEGATED_CALLER`), headless/no answerer (`NO_PROVIDER`), reject/skip/dismiss/abort, `PROVIDER_ERROR`, or any unknown error fails closed: `[trellis/human_gate]` error, zero writes (a refused `task_create` leaves no task directory, templates, or runtime pointer). Completing after sign-off and repeated sign-offs never re-ask; subagents return the human step to their parent session/user; the two-phase gate remains. Approval writes nothing to the user-questions projection and adds no extra audit record.
 
 ## Compatibility
 

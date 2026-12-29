@@ -128,7 +128,7 @@ goal/长程用 parent+child task。
 |-------|------|--------|
 | prd | `prd.md` | Quick 可较轻 |
 | design | `design.md`（落实 YAGNI 与 Non-goals，防过度设计）+ `spec-delta.md`（改动对常驻 spec 的增量；无则写「无增量：<原因>」） | Standard：用户 approve **两者** |
-| impl | 代码；步骤清单以 `task.json.steps` 为准 | 需先写 `status=in_progress`；`verification: human` 步骤须用户确认 |
+| impl | 代码；步骤清单以 `task.json.steps` 为准 | 需先写 `status=in_progress`；`verification: human` 步骤须经官方问答审批由用户批准（子智能体交回父会话/用户） |
 | review | `review.md`（独立子代理，证据型 code review）+「文档审查（小审）」节 | blocking 需修复；S1/S2/S3 命中未处理不得判 passed；可选 `dsh-trellis-sun-check` 自修 |
 | check | `dsh-trellis-sun-check` 结果与验证证据（写入 `review.md`） | 必须通过后 archive |
 | finish | `spec-delta.md` 的合并记录 + `.trellis/journal/` 记录 | delta 未 approved 或核对失败 → 停下询问；**没有 delta 文件 → 按无增量继续**（老任务 / 非 feat 轨道） |
@@ -154,7 +154,7 @@ Quick：`prd` 清晰且局部、无新跨系统契约时可精简 design；仍�
 |-------|------|--------|
 | scan | `scan.md` | 用户勾选纳入项 |
 | design | `refactor-design.md`（步骤清单在规划期录入 `task.json.steps`） | 用户 approve |
-| apply | 代码 + `apply-notes.md`；步骤推进以 `task.json.steps` 为准 | `verification: human` 验证步需确认 |
+| apply | 代码 + `apply-notes.md`；步骤推进以 `task.json.steps` 为准 | `verification: human` 验证步须经官方问答审批由用户批准（子智能体交回父会话/用户） |
 | done | 全量验证 | 用户最终确认后 archive |
 
 `mode: fastforward`：范围极小、可回滚、行为等价；可压缩 scan/design，但仍需 apply-notes + check。

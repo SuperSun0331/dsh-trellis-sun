@@ -8,6 +8,7 @@ import {
   validateStepUpdate,
   applyStepUpdate,
   checkStepsCompletion,
+  collectNewHumanSignoffs,
   validateCreateArgs,
   createTaskRecord,
   updateTaskRecord,
@@ -602,6 +603,11 @@ test('formatStepPrompt renders verifying and blocked states distinctly', () => {
   })
   assert.match(humanVerifying, /人工验收卡点/)
   assert.match(humanVerifying, /严禁自作主张推进至完成/)
+  assert.match(humanVerifying, /dsh_trellis_sun_task_update/)
+  assert.match(humanVerifying, /官方人工验收审批/)
+  assert.match(humanVerifying, /官方问答卡/)
+  assert.match(humanVerifying, /交回父会话\/用户/)
+  assert.doesNotMatch(humanVerifying, /完成后须向用户汇报并等待用户确认/)
 
   const blocked = formatStepPrompt({
     step: { id: 's3', title: '接口联调', status: 'blocked', blockedReason: '网关未开' },
@@ -610,6 +616,16 @@ test('formatStepPrompt renders verifying and blocked states distinctly', () => {
   })
   assert.match(blocked, /⚠️ 步骤已阻塞/)
   assert.match(blocked, /网关未开/)
+})
+
+test('collectNewHumanSignoffs only flags human steps gaining a new sign-off', () => {
+  const signed = { id: 's1', title: '人工', verification: 'human', verified: true, verifiedBy: 'human' }
+  assert.equal(collectNewHumanSignoffs([], [signed]).length, 1)
+  assert.equal(collectNewHumanSignoffs([signed], [{ ...signed }]).length, 0)
+  assert.equal(collectNewHumanSignoffs([{ id: 's1', title: '人工', verification: 'human', verified: false }], [signed]).length, 1)
+  assert.equal(collectNewHumanSignoffs([], [{ id: 'a', title: 'ai', verification: 'ai', verified: true }]).length, 0)
+  assert.equal(collectNewHumanSignoffs([], [{ id: 'n', title: 'none', verification: 'none', verified: true }]).length, 0)
+  assert.equal(collectNewHumanSignoffs([], [{ id: 'h', title: 'human', verification: 'human', verified: true, verifiedBy: 'ai' }]).length, 0)
 })
 
 // ---------------------------------------------------------------------------

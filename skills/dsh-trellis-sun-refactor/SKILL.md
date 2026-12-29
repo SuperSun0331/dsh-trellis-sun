@@ -51,7 +51,7 @@ description: "行为等价重构工作流：代码优化、模块拆分与清理
 | 已勾选确认；无 design 或 status≠approved | design | 编写 `refactor-design.md`：设计重构目标结构与测试保护策略，**停住等用户批准** | apply |
 | design 获批；规划产物齐备 | 准备开工 | 用 `dsh_trellis_sun_task_update` 录入 `steps` 清单（含验收与 `verification`）；切 `status=in_progress` | apply |
 | in_progress | apply | 加载 `dsh-trellis-sun-before-dev` $\to$ 按 `task.json.steps` 逐步改造；编写 `apply-notes.md` | finish |
-| 步骤标记 verification=human 且未确认 | 暂停 | 等待用户人工确认该步骤生效 | 确认后继续 |
+| 步骤标记 verification=human 且未确认 | 暂停 | 调用 `dsh_trellis_sun_task_update` 写入 `verified: true` + `verifiedBy: 'human'` 发起官方问答审批，等待用户批准（驳回/关闭=未签收；子智能体交回父会话/用户） | 用户批准后继续 |
 | 全部步骤实施与验证完毕 | final | 加载 `dsh-trellis-sun-check` 运行全量回归验证，记录验证结果 | finish |
 | 用户最终确认 | finish | 必要时 `dsh-trellis-sun-update-spec` $\to$ commit $\to$ `dsh-trellis-sun-finish-work` / archive | 完成 |
 

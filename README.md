@@ -169,7 +169,7 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 
 #### 验证模式说明：
 - **自动化验证 (`verification: 'ai'`)**：模型编写代码后，必须先运行测试并调用 `dsh_trellis_sun_task_update` 填入 `verified: true` 与 `verificationNotes` 测试记录，随后才允许将状态更新为 `completed`，防止单次调用跳过测试。
-- **人工验收卡点 (`verification: 'human'`)**：用于涉及核心契约或高风险操作的步骤。只有在用户明确同意且记录 `verifiedBy: 'human'` 后，该步骤才被允许标记为 `completed`。
+- **人工验收卡点 (`verification: 'human'`)**：用于涉及核心契约或高风险操作的步骤。模型调用 `dsh_trellis_sun_task_update` 写入 `verified: true` + `verifiedBy: 'human'` 时，插件先通过官方 `@deepseek-ai/dsh-user-questions` 的问答审批（`intent: approval`；DSH 0.4.0-rc.1 的 Web 以通用问答卡呈现 `确认通过 / Approve`、`驳回 / Reject`）向用户请求批准；只有用户选择批准后签收才落盘，该步骤才允许标记为 `completed`。无问答通道、headless/无应答者、子智能体会话、拒绝/跳过/关闭卡片一律 fail-closed（`[trellis/human_gate]`、零写入）；子智能体须把人工步骤交回父会话/用户处理。审批不写入会话问答投影、不产生额外审计；已签收后的完成调用与重复签收不再弹卡。
 - **任务完结审计**：当任务标记为完成或发起归档时，系统会校验所有步骤是否均已完成并通过验证，同时校验 Git 工作区是否干净。
 - **门禁只认已持久化的状态**：完结校验读的是**已写入磁盘**的 `verification` 与 `verified`——同一次调用里既降级 `verification` 又置 `completed`、或把 `verified` 在同一调用内写成 `true`，都会被拒绝（必须分两次调用）；`steps` 整体替换时按持久化列表校验，`{status: 'completed', steps: []}` 这类洗白不成立。
 
