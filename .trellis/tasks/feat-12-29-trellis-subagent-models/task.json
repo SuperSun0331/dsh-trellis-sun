@@ -1,6 +1,6 @@
 {
   "title": "Trellis 子代理按角色接入辅助模型设置",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "standard",
