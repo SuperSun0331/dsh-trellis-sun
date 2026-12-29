@@ -16,15 +16,16 @@
 | `peerDependencies` | 未声明 DSH（隐式为基线） | 显式 `>=0.4.0-rc.1 <0.5.0-0`（仅 DSH 0.4.x） |
 | `engines` | 无 `dsh` 字段 | `dsh: ">=0.4.0-rc.1 <0.5.0-0"` + `node: "^24.22.3 \|\| >=26.13.1"` |
 | Schemastery | 3.18.4 | 3.21.0 |
-| `peerDependenciesMeta` | 仅 `dsh-settings` optional | 8 条全部 optional（宿主提供） |
+| `peerDependenciesMeta` | 仅 `dsh-settings` optional | 9 条全部 optional（宿主提供） |
 
 **DSH 0.4.0-rc.1 适配结论（2026-12-28）**：已逐条阅读
 `@deepseek-ai/dsh@0.4.0-rc.1` 的 `docs/upgrade-guide`（`v0.3.0-rc.4`、`v0.4.0-alpha.1/.2/.3`）
 并核对 npm 真实类型与源码。本插件实际使用的 `agent/pre-step`、`system-prompt/assemble`、
 `ctx.tools.restrict({ deny })`、`ctx.skills.registerProvider`，以及客户端四个 slot、
 `uiWorkspace.pickDirectory`、`sidebarRight.openResource`、`configForms` 与 primitives 导出在 0.4 均保留。
-`agent/request-finish`、`ctx.agents.create`、Workspace 环境 v3、辅助模型、
-`client-commands` / `input-trigger` 等 0.4 新面未被本插件使用。
+`agent/request-finish`、`ctx.agents.create`、Workspace 环境 v3、
+`client-commands` / `input-trigger` 等 0.4 新面未被本插件使用；辅助模型已用于
+按角色的子代理模型设置（见 §2“子代理角色模型”）。
 
 **官方能力优先收敛（同日后续任务）**：只面向 0.4+ 后删掉了 0.2/0.3 的 API 回退，并把重复实现的
 通用能力交还官方：
@@ -66,7 +67,7 @@ dispatch 参数，而是被裸调用。`test/doc-config-route.test.js` 里的 6 
 | --- | --- | --- |
 | 包名 | `@banana-peeljj12/dsh-trellis` | `dsh-trellis-sun` |
 | 内置技能（15） | `trellis-start` … `trellis-refactor` | `dsh-trellis-sun-start` … `dsh-trellis-sun-refactor` |
-| 内置工具（7） | `trellis_state`、`trellis_task_create` 等 | `dsh_trellis_sun_state`、`dsh_trellis_sun_task_create` 等 |
+| 内置工具 | 上游 7 个：`trellis_state`、`trellis_task_create` 等 | 本仓库 12 个：`dsh_trellis_sun_state`、`dsh_trellis_sun_task_create` 等（含三个角色子代理工具） |
 | CLI | `trellis-install` | `dsh-trellis-sun-install` |
 | 仓库 | `1264459640/dsh-trellis` | `SuperSun0331/dsh-trellis-sun` |
 
@@ -85,6 +86,26 @@ bind/unbind、`UNDECIDED_TRIM` 保留，README/EN 与 task-engine spec 同步。
 `cascadeParentStatus` 按兄弟状态回写父 `status`/steps（已完成父不重写、归档父跳过）。Web 浮层与
 大看板按父子树链式折叠（默认折叠、搜索强制展开、隐藏行不参与键盘导航），UI 适配本分支 v2 看板。
 
+**人工验收签收走官方问答审批（2026-12-29）**：`verification: 'human'` 步骤的
+`verified: true` + `verifiedBy: 'human'` 写入改为经官方 `ctx.get('userQuestions').ask()`
+以 `intent: { kind: 'approval' }` 向用户发起阻塞式审批，批准才落盘；无问答通道、无应答者、
+subagent 来源、拒绝/关闭/中止一律 fail-closed（`[trellis/human_gate]`、零写入），子智能体把
+人工步骤交回父会话/用户；`task_create` 初始 steps 与 `task_update` 的 `step`/`steps` 都覆盖，
+已签收后的完成调用不重复弹卡。
+
+**子代理角色模型（2026-12-29）**：新增三个按角色命名的子代理工具
+`dsh_trellis_sun_subagent_review`（证据型 code review）、
+`dsh_trellis_sun_subagent_doc_review`（文档小审/大审）、
+`dsh_trellis_sun_subagent_impl`（实现子代理），以及官方 `@deepseek-ai/dsh-auxiliary-model`
+的三个任务槽 `trellis-code-review` / `trellis-doc-review` / `trellis-impl`
+（`cordis.patch.yml` 插入 `auxiliary-model-trellis-*` 偏好行）。默认全部跟随主模型；
+在 设置 → 模型 配共享辅助模型、在 插件 → dsh-trellis-sun → 设置 按角色选择
+“跟随主模型 / 跟随辅助模型 / 固定 provider+model”（可设推理等级）。每次委派时
+`slot.resolve` 并把 `provider`/`model`/`reasoningEffort` 作为 `agentOptions` 传给官方
+`ctx.subagents.startActivation`（`spawn`、`delivery: 'parent'`）；无 `auxiliaryModel`
+服务或解析失败时回退父模型继承；角色工具声明 `host: 'independent'` 并共享官方
+`tool:subagent` guidance。`subagent_fork` 不支持模型选择，不覆盖。
+
 **刻意不改**的部分：
 
 - loader 条目 id `dsh-trellis-sun` —— 它同时是设置命名空间，改名会让已保存的配置失联；
@@ -93,6 +114,8 @@ bind/unbind、`UNDECIDED_TRIM` 保留，README/EN 与 task-engine spec 同步。
 
 ## 3. 不做的部分
 
-- **不引入子智能体机制，不做 `trellis_wait`**。该工具属于平台侧的 `dsh-trellis`
-  （SajoLuo）插件；sun-Trellis 保持为单会话工作流层，不与它抢同一件事。
+- **不引入自有子智能体运行时，不做 `trellis_wait`**。按角色的子代理工具只调用官方
+  `ctx.subagents.startActivation`（模型取自官方 auxiliary-model 任务槽），不重写委派运行时；
+  `trellis_wait` 属于平台侧的 `dsh-trellis`（SajoLuo）插件；sun-Trellis 保持为单会话工作流层，
+  不与它抢同一件事。
 - 不 vendor 任何 Trellis AGPL 代码：工作流语义是重写的，本仓库保持 MIT。
