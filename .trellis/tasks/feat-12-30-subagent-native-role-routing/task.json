@@ -1,0 +1,54 @@
+{
+  "title": "将 Trellis 子代理统一到原生 subagent：角色路由提示注入并删除自定义角色工具",
+  "status": "in_progress",
+  "work": {
+    "type": "feat",
+    "mode": "standard",
+    "stage": "check",
+    "execution_lane": "standard"
+  },
+  "description": "实现 GitHub issue #13（当前最新基线：单一 dsh_trellis_sun_subagent(role)、trellis-tool-gate、codebase-memory on-demand）：保留三个 auxiliary-model 槽与设置 UI，改由 system-prompt/assemble 注入角色路由提示，更新 feat/channel/work-types 技能与文档，删除 dsh_trellis_sun_subagent 注册并把 TRELLIS_TOOL_NAMES 10→9；补提示生成、allowlist 注入边界、技能契约测试并跑全量测试与 schema 对比。",
+  "steps": [
+    {
+      "id": "s1",
+      "title": "实现角色路由提示并移除自定义 subagent 工具",
+      "status": "completed",
+      "acceptance": [
+        "`dsh_trellis_sun_subagent` 不再注册，`TRELLIS_TOOL_NAMES` 为 9 项且不含旧角色工具名",
+        "allowlist 命中的 agent 在 `system-prompt/assemble` 得到 `trellis:subagent-roles` section（有限 order），非 allowlist/无 subagents 服务不注入",
+        "提示列出 review/doc-review/impl 的阶段/产物/当前路由，并写明 `provider`/`model`/`reasoning_effort` 用法与跟随主模型时省略三者"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "lib/subagent-models.js 移除 createSubagentTool/registerSubagentRoleTools；lib/index.js system-prompt/assemble 仅在 allowlist + ctx.get('subagents') 时注入 trellis:subagent-roles（order 960）；lib/trellis-tool-gate.js TRELLIS_TOOL_NAMES 10→9；定向测试 24 pass。"
+    },
+    {
+      "id": "s2",
+      "title": "同步技能、README/CHANGELOG/FORK 与常驻 spec",
+      "status": "completed",
+      "acceptance": [
+        "`feat` / `channel` / `work-types` 技能不再出现 `dsh_trellis_sun_subagent`，改为原生 `subagent` + 角色路由说明",
+        "README.md / README_EN.md / FORK.md / CHANGELOG.md 与 `.trellis/spec/trellis-workflow/task-engine/index.md` 按 spec-delta 更新"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "feat/channel/work-types 与 README/README_EN/FORK/CHANGELOG 已改为原生 subagent + 提示路由；spec-delta 已写好，按 feat 流程在 finish-work 归档时机械合并到 .trellis/spec/trellis-workflow/task-engine/index.md。"
+    },
+    {
+      "id": "s3",
+      "title": "补齐测试并完成全量验证与 schema 对比",
+      "status": "completed",
+      "acceptance": [
+        "`test/subagent-models.test.js`、`test/assemble.test.js`、`test/trellis-tool-gate.test.js` 覆盖路由提示、注入边界、无旧工具与技能契约",
+        "`node --test` 全量通过（同步后基线 482 pass）",
+        "记录 `dsh_trellis_sun_subagent` 旧 schema 2,834 字符与新增提示字符数的前后对比，以及真实流程/工具表验证结果"
+      ],
+      "verification": "ai",
+      "verified": true,
+      "verifiedBy": "ai",
+      "verificationNotes": "全量 npm test 481 pass / 0 fail（同步后基线 482；重写 subagent-models 测试后少 1 条）。旧工具定义实测 name+description+parameters JSON 2,886 字符（issue 记 2,834 同量级），完整 definition JSON 3,256；新 prompt 全继承 693 字符 / 固定路由 726 字符，净减约 2,160 字符。mount 级测试覆盖 allowlist 注入、非 allowlist 无、无 subagents 无、无旧工具注册。"
+    }
+  ]
+}
