@@ -49,11 +49,12 @@ function makeGate() {
 
 test('trellisDenyNames covers known and dynamically discovered Trellis tools only', () => {
   assert.equal(TRELLIS_TOOL_PREFIX, 'dsh_trellis_sun_')
-  assert.equal(TRELLIS_TOOL_NAMES.length, 10)
+  assert.equal(TRELLIS_TOOL_NAMES.length, 9)
   const names = trellisDenyNames(['dsh_trellis_sun_future_tool', 'dsh_trellis_sun_state', 'read', 'grep'])
-  assert.equal(names.length, 11)
+  assert.equal(names.length, 10)
   assert.ok(names.includes('dsh_trellis_sun_future_tool'))
-  assert.ok(names.includes('dsh_trellis_sun_subagent'))
+  assert.equal(TRELLIS_TOOL_NAMES.includes('dsh_trellis_sun_subagent'), false)
+  assert.equal(names.includes('dsh_trellis_sun_subagent'), false)
   assert.equal(names.includes('read'), false)
 })
 

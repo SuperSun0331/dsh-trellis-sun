@@ -93,16 +93,7 @@ subagent 来源、拒绝/关闭/中止一律 fail-closed（`[trellis/human_gate]
 人工步骤交回父会话/用户；`task_create` 初始 steps 与 `task_update` 的 `step`/`steps` 都覆盖，
 已签收后的完成调用不重复弹卡。
 
-**子代理角色模型（2026-12-29）**：新增按角色选择的子代理工具
-`dsh_trellis_sun_subagent`（`role: 'review'` 证据型 code review、`role: 'doc-review'` 文档小审/大审、`role: 'impl'` 实现子代理），以及官方 `@deepseek-ai/dsh-auxiliary-model`
-的三个任务槽 `trellis-code-review` / `trellis-doc-review` / `trellis-impl`
-（`cordis.patch.yml` 插入 `auxiliary-model-trellis-*` 偏好行）。默认全部跟随主模型；
-在 设置 → 模型 配共享辅助模型、在 插件 → dsh-trellis-sun → 设置 按角色选择
-“跟随主模型 / 跟随辅助模型 / 固定 provider+model”（可设推理等级）。每次委派时
-`slot.resolve` 并把 `provider`/`model`/`reasoningEffort` 作为 `agentOptions` 传给官方
-`ctx.subagents.startActivation`（`spawn`、`delivery: 'parent'`）；无 `auxiliaryModel`
-服务或解析失败时回退父模型继承；角色工具声明 `host: 'independent'` 并共享官方
-`tool:subagent` guidance。`subagent_fork` 不支持模型选择，不覆盖。
+**子代理角色路由（2026-12-30，GitHub #13）**：删除自定义角色工具，三个角色（`review` / `doc-review` / `impl`）统一通过官方 `subagent` 派发；`system-prompt/assemble` 为 allowlist 会话注入当前角色路由（`provider` / `model` / `reasoning_effort`，跟随主模型时省略三者）；三个 `@deepseek-ai/dsh-auxiliary-model` 槽与设置 UI 保留，每轮按 `slot.resolve` 解析。角色路由由提示引导，不是工具层强制；`subagent_fork` 不支持模型选择。
 
 **图查询按会话/项目按需挂载（2026-12-29，GitHub #12）**：新增 `lib/codebase-memory.js` 与 `codebaseMemory` 配置
 （`enabled` / `command` / `args` / `env` / `startupTimeoutMs` / `toolCallTimeoutMs`）。插件在 `agent/created`

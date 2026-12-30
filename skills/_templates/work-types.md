@@ -176,11 +176,11 @@ Quick：`prd` 清晰且局部、无新跨系统契约时可精简 design；仍�
 
 | 角色 | 派发方式 | 用途 |
 |------|----------|------|
-| 代码审查 | 主会话派独立子代理：`dsh_trellis_sun_subagent`（`role: 'review'`） | 证据型 code review → `review.md` |
-| 文档小审 | 主会话 inline（被审文档 ≥ 3 份或合计 ≥ 800 行时用 `dsh_trellis_sun_subagent`（`role: 'doc-review'`） 派子代理） | S1–S4 → 阶段产物的一节 |
-| 文档大审 | 主会话派独立子代理：`dsh_trellis_sun_subagent`（`role: 'doc-review'`）（按 `dsh-trellis-sun-doc-review`） | D1–D7 → `.trellis/reviews/`，不卡门禁 |
-| 实现 | 主会话派实现子代理（可选）：`dsh_trellis_sun_subagent`（`role: 'impl'`） | 按 prd/design 实现 |
+| 代码审查 | 主会话派独立子代理：官方 `subagent`（按系统提示的 `review` 路由） | 证据型 code review → `review.md` |
+| 文档小审 | 主会话 inline（被审文档 ≥ 3 份或合计 ≥ 800 行时用官方 `subagent`（按系统提示的 `doc-review` 路由） 派子代理） | S1–S4 → 阶段产物的一节 |
+| 文档大审 | 主会话派独立子代理：官方 `subagent`（按系统提示的 `doc-review` 路由）（按 `dsh-trellis-sun-doc-review`） | D1–D7 → `.trellis/reviews/`，不卡门禁 |
+| 实现 | 主会话派实现子代理（可选）：官方 `subagent`（按系统提示的 `impl` 路由） | 按 prd/design 实现 |
 | 规范自修/验证 | `dsh-trellis-sun-check` | 规范对照 + 自修/验证 |
 | 打板大 review | 版本冻结时调外部 OCR 工具 | 跨模块一致性与残渣 → 版本记录 |
 
-派发协议：每个派发 prompt 以 `Active task: <task 目录路径>` 开头；reviewer 返回 `blocking` 时停在该 stage。三个角色工具默认跟随主模型，模型由官方 `@deepseek-ai/dsh-auxiliary-model` 的任务槽决定（共享辅助模型在 设置 → 模型 配置，各角色在 插件 → dsh-trellis-sun → 设置 覆盖）；角色工具不可用时回退官方 `subagent`（`subagent_fork` 不支持模型选择，不用于角色派发）。
+派发协议：每个派发 prompt 以 `Active task: <task 目录路径>` 开头；reviewer 返回 `blocking` 时停在该 stage。三个角色默认跟随主模型，模型由官方 `@deepseek-ai/dsh-auxiliary-model` 的任务槽决定（共享辅助模型在 设置 → 模型 配置，各角色在 插件 → dsh-trellis-sun → 设置 覆盖）；按 `system-prompt/assemble` 注入的当前角色路由给官方 `subagent` 传 `provider`/`model`/`reasoning_effort`，跟随主模型时省略三者；`subagent_fork` 不支持模型选择，不用于角色派发。角色路由由提示引导，不是工具层强制。

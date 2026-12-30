@@ -116,7 +116,7 @@ epic/多交付物 → parent + child tasks（父任务管集成验收）。
 
 ## code review（证据型工作流）
 
-review 阶段由**独立子代理**执行（派发用 `dsh_trellis_sun_subagent`（`role: 'review'`）；角色工具不可用时回退官方 `subagent`），按下面的证据型流程写 `review.md`：
+review 阶段由**独立子代理**执行（用官方 `subagent` 派发，按系统提示的当前 `review` 角色路由传 `provider`/`model`/`reasoning_effort`），按下面的证据型流程写 `review.md`：
 
 1. **固定快照**：先 `git rev-parse HEAD` 记入 `review.md` 的「Diff 范围」；评审基于该快照的 `git diff`，不看工作区漂移状态。工作区有未提交改动时，先提交或在产物里标注「未纳入快照」。
 2. **证据三要素**：每条发现必须给「文件:行号 + 引用原文 + 复现命令/输出」；三者缺一不能当证据，引用对不上就不能写成发现。
@@ -131,9 +131,9 @@ review 阶段由**独立子代理**执行（派发用 `dsh_trellis_sun_subagent`
 维度、证据规则与不采用项只在 `_templates/doc-review.md` 里定义（两把尺子），本节只讲怎么在 feat 轨道上跑。
 
 - **小审 S1–S4（本阶段必跑）**：S1 引用能落地、S2 无占位与空洞、S3 验收可测、S4 文内自洽。对象是本任务的
-  `prd.md` / `design.md` / `spec-delta.md`；主会话 inline 跑，被审文档 ≥ 3 份或合计 ≥ 800 行时用 `dsh_trellis_sun_subagent`（`role: 'doc-review'`） 派独立子代理（角色工具不可用时回退官方 `subagent`）。
+  `prd.md` / `design.md` / `spec-delta.md`；主会话 inline 跑，被审文档 ≥ 3 份或合计 ≥ 800 行时用官方 `subagent` 派独立子代理（按系统提示的当前 `doc-review` 角色路由传 `provider`/`model`/`reasoning_effort`）。
   每条命中给「位置 + 逐字引用 + 依据」，写进 `review.md` 的「文档审查（小审 S1–S4）」节，**不新建产物文件**。
-- **大审 D1–D7（不在本阶段）**：版本冻结时用 `dsh_trellis_sun_subagent`（`role: 'doc-review'`） 派独立子代理按 `dsh-trellis-sun-doc-review` 出独立报告，落
+- **大审 D1–D7（不在本阶段）**：版本冻结时用官方 `subagent` 派独立子代理（按系统提示的当前 `doc-review` 角色路由）按 `dsh-trellis-sun-doc-review` 出独立报告，落
   `.trellis/reviews/`，不卡门禁。小审不攒问题等大审，大审也不重扫小审已过完的条目。
 
 分工与 `dsh-trellis-sun-check`：check 核「实现是否满足验收标准」，小审 S3 核「验收标准本身可不可测」。
@@ -166,13 +166,14 @@ review.md
 
 | 阶段 | 子代理 / 工具 | 写入 | 说明 |
 |------|----------------|------|------|
-| impl | 实现子代理（可选）：`dsh_trellis_sun_subagent`（`role: 'impl'`） | 业务代码 | 按 prd/design 实现 |
-| review | 独立子代理：`dsh_trellis_sun_subagent`（`role: 'review'`） | `review.md` | 独立代码审查（证据型，见上节） |
-| review | 主会话 inline；≥ 3 份文档时派子代理：`dsh_trellis_sun_subagent`（`role: 'doc-review'`） | `review.md` 的「文档审查」节 | 文档小审 S1–S4，见 `_templates/doc-review.md` |
-| 大审 | 独立子代理：`dsh_trellis_sun_subagent`（`role: 'doc-review'`） | `.trellis/reviews/` | D1–D7 大审（`dsh-trellis-sun-doc-review`），不卡门禁 |
+| impl | 实现子代理（可选）：官方 `subagent`（按系统提示的 `impl` 路由） | 业务代码 | 按 prd/design 实现 |
+| review | 独立子代理：官方 `subagent`（按系统提示的 `review` 路由） | `review.md` | 独立代码审查（证据型，见上节） |
+| review | 主会话 inline；≥ 3 份文档时派子代理：官方 `subagent`（按系统提示的 `doc-review` 路由） | `review.md` 的「文档审查」节 | 文档小审 S1–S4，见 `_templates/doc-review.md` |
+| 大审 | 独立子代理：官方 `subagent`（按系统提示的 `doc-review` 路由） | `.trellis/reviews/` | D1–D7 大审（`dsh-trellis-sun-doc-review`），不卡门禁 |
 | 自修/验证 | `dsh-trellis-sun-check` | 可改代码 | 对照 spec 自修 + 项目验证门；与独立审查互补，不互相替代 |
 
-角色模型与回退：三个角色工具默认跟随主模型；模型由官方 `@deepseek-ai/dsh-auxiliary-model` 的三个任务槽决定——共享辅助模型在 设置 → 模型 配置，各角色在 插件 → dsh-trellis-sun → 设置 选择“跟随主模型 / 跟随辅助模型 / 固定 provider+model”（可设推理等级）。角色工具不可用时回退官方 `subagent`；`subagent_fork` 不支持模型选择，不用于角色派发。
+角色模型：三个角色默认跟随主模型；模型由官方 `@deepseek-ai/dsh-auxiliary-model` 的三个任务槽决定——共享辅助模型在 设置 → 模型 配置，各角色在 插件 → dsh-trellis-sun → 设置 选择“跟随主模型 / 跟随辅助模型 / 固定 provider+model”（可设推理等级）。
+系统会在 `system-prompt/assemble` 注入当前 role → route 提示；按提示给官方 `subagent` 传 `provider`/`model`/`reasoning_effort`，跟随主模型时省略三者。`subagent_fork` 不支持模型选择，不用于角色派发。角色路由由提示引导，不是工具层强制。
 
 调度要求：
 1. dispatch prompt 必须以 `Active task: <task 目录路径>` 开头。

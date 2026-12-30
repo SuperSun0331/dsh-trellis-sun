@@ -240,7 +240,7 @@ test('the plugin masks inherited global graph tools for non-Trellis sessions on 
   assert.equal(graphMask.deny.length, 17)
   const trellisMask = restrictCalls.find((call) => call.deny.includes('dsh_trellis_sun_state'))
   assert.ok(trellisMask)
-  assert.equal(trellisMask.deny.length, 10)
+  assert.equal(trellisMask.deny.length, 9)
 })
 
 test('graph-query docs describe per-session mounting, repo_path indexing, and the non-Trellis boundary', () => {
