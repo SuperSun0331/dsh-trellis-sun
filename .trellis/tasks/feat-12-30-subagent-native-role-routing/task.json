@@ -48,7 +48,7 @@
       "verification": "ai",
       "verified": true,
       "verifiedBy": "ai",
-      "verificationNotes": "全量 npm test 481 pass / 0 fail（同步后基线 482；重写 subagent-models 测试后少 1 条）。旧工具定义实测 name+description+parameters JSON 2,886 字符（issue 记 2,834 同量级），完整 definition JSON 3,256；新 prompt 全继承 693 字符 / 固定路由 726 字符，净减约 2,160 字符。mount 级测试覆盖 allowlist 注入、非 allowlist 无、无 subagents 无、无旧工具注册。"
+      "verificationNotes": "全量 npm test 482 pass / 0 fail（同步后基线 482；补回槽元数据测试后 10 tests）。旧工具定义实测 name+description+parameters JSON 2,886 字符（issue 记 2,834 同量级），完整 definition JSON 3,256；新 prompt 全继承 693 字符 / 固定路由 726 字符，净减约 2,160 字符。mount 级测试覆盖 allowlist 注入、非 allowlist 无、无 subagents 无、无旧工具注册；review round 1（1d6f804）通过 0 blocking + 3 非阻断，修复 f172dc1 后 round 2 复核通过。"
     }
   ]
 }
