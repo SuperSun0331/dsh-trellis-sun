@@ -37,7 +37,7 @@
 - **结构化阶段流转**：提供特性开发（feat）、缺陷修复（issue）与代码重构（refactor）三条标准阶段轨道，引导模型逐步推进。
 - **统一执行清单**：以任务根目录下的 `task.json.steps` 作为唯一的执行状态依据，避免分散维护清单带来的状态不一致。
 - **质量验收门禁**：细化步骤流转状态（`pending`、`in_progress`、`verifying`、`blocked`、`completed`），支持区分自动化测试（AI 验证）与人工审批卡点，并在任务完结时严格检查验收状态。
-- **子代理角色模型（官方 `auxiliary-model`）**：三个按角色命名的子代理工具 `dsh_trellis_sun_subagent_review`（证据型 code review）、`dsh_trellis_sun_subagent_doc_review`（文档小审/大审）、`dsh_trellis_sun_subagent_impl`（实现子代理）通过 DSH 0.4 官方 `@deepseek-ai/dsh-auxiliary-model` 的三个任务槽取模型：默认跟随主模型；在 设置 → 模型 配置共享辅助模型、在 插件 → dsh-trellis-sun → 设置 按角色选择“跟随主模型 / 跟随辅助模型 / 固定 provider+model”（可设推理等级）。每次委派动态解析，无辅助模型服务或解析失败时回退父模型继承；角色工具不可用时回退官方 `subagent`；`subagent_fork` 不支持模型选择。
+- **子代理角色模型（官方 `auxiliary-model`）**：一个按角色选择的子代理工具 `dsh_trellis_sun_subagent`（`role`: `review` 证据型 code review / `doc-review` 文档小审/大审 / `impl` 实现子代理）通过 DSH 0.4 官方 `@deepseek-ai/dsh-auxiliary-model` 的三个任务槽取模型：默认跟随主模型；在 设置 → 模型 配置共享辅助模型、在 插件 → dsh-trellis-sun → 设置 按角色选择“跟随主模型 / 跟随辅助模型 / 固定 provider+model”（可设推理等级）。每次委派动态解析，无辅助模型服务或解析失败时回退父模型继承；角色工具不可用时回退官方 `subagent`；`subagent_fork` 不支持模型选择。
 - **可选规划期只读保护**：开启配置项后，可在方案获批前于运行时过滤掉代码写工具（`write` / `edit` / `apply_patch`），仅开放文档受控修改通道，确保方案敲定后再动代码。
 - **会话级状态隔离**：各会话的任务绑定关系独立存储在 `.trellis/.runtime/sessions/` 中，多会话与并发子代理并行工作时互不串扰。
 - **父子任务树**：`task_create` / `task_update` 可传 `parentSlug`（`null` 清除）建立单父子关系；看板浮层与大看板按父子链缩进折叠展示（默认折叠、搜索强制展开，键盘导航只覆盖可见行），子任务状态变更自动聚合父任务的 `status`/steps（已完成父不重写、归档父跳过）。
@@ -260,13 +260,15 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 - **before-dev**：impl 前对涉及模块查一次图，把相关文件与调用边作为上下文交给实现；
 - **check**：跨包一致性检查用图枚举受影响包，替代 grep 猜范围。
 
-连接方式只用 DSH 内置 `@deepseek-ai/dsh-mcp-client` 原生挂载（stdio 直接指向二进制）。**挂载由 `dsh-trellis-sun` 按会话管理**：不要再在 profile 的 `cordis.patch.yml` 里写全局 `codebase-memory-mcp` 行；allowlist 命中的 agent 在自己的作用域下挂载一个以命中项目根为 `cwd` 的实例，同时遮蔽从全局继承的 `mcp__codebase_memory__*` 工具；非 Trellis 会话不启动 MCP 进程、也看不到这些工具。相关配置在 插件 → dsh-trellis-sun → 设置 的 `codebaseMemory`（`enabled` / `command` / `args` / `env` / `startupTimeoutMs` / `toolCallTimeoutMs`），本机 `env` 指向 `C:\cbm-home\profile` 以避开 AppData DACL 限制。
+连接方式只用 DSH 内置 `@deepseek-ai/dsh-mcp-client` 原生挂载（stdio 直接指向二进制）。**挂载由 `dsh-trellis-sun` 按会话管理**：不要再在 profile 的 `cordis.patch.yml` 里写全局 `codebase-memory-mcp` 行；allowlist 命中的 agent 在自己的作用域下挂载一个以命中项目根为 `cwd` 的实例，同时遮蔽从全局继承的 `mcp__codebase_memory__*` 工具；非 Trellis 会话不启动 MCP 进程、也看不到这些工具。相关配置在 插件 → dsh-trellis-sun → 设置 的 `codebaseMemory`（`enabled` / `command` / `args` / `env` / `startupTimeoutMs` / `toolCallTimeoutMs`），本机 `env` 指向 `C:\cbm-home\profile` 以避开 AppData DACL 限制。MCP 客户端固定 `toolLoading: 'on-demand'`：17 个图工具不常驻模型工具表，首次使用前先调用 `mcp__codebase_memory__load_tools`（`tools` 传原始工具短名），加载仅对当前 agent 生效。
 
 前置检查：`codebase-memory-mcp --version` 打得出版本才算装了；`cli list_projects` 能起、`index_status --project` 的 `indexed_at` 是近期的、重建索引后时间戳前移。当前项目没有索引时，在会话里调用 `index_repository`（`repo_path` 传项目根）建立索引，再用 `index_status` 确认。未安装、无索引、查询失败一律按文档里的降级口径退回 `grep` / `glob` / `read`，并在产物里写明「图服务未安装 / 未验证」。Qt 工程的解析精度还没有实测，Qt 层的关键结论必须另有文本或运行时证据支撑。
 
 ---
 
 ## 扩展工具 (Tools) 说明
+
+> 工具门控：本插件注册的 `dsh_trellis_sun_*` 工具只在 Trellis allowlist 项目可见；非 Trellis 会话由 per-agent `ctx.tools.restrict({ deny })` 自动遮蔽（包含运行时发现的同前缀工具），cwd 进入 allowlist 后自动解除。
 
 插件向运行时注册了以下专用工具：
 
@@ -279,9 +281,7 @@ dsh plugin --profile web add link:<克隆目录绝对路径>
 - **`dsh_trellis_sun_task_skip`**：经用户同意后，在当前会话跳过 Trellis 工作流约束，直接放行全量工具权限。
 - **`dsh_trellis_sun_state`**：诊断并返回当前项目的 Trellis 运行时状态与任务信息。
 - **`dsh_trellis_sun_ui_update`**：主动刷新 Web 界面顶部的阶段徽章状态。
-- **`dsh_trellis_sun_subagent_review`**：按角色委派独立 code review 子代理（证据型审查 → `review.md`）；模型由辅助模型任务 `trellis-code-review` 决定，默认主模型。
-- **`dsh_trellis_sun_subagent_doc_review`**：按角色委派独立文档审阅子代理（小审子代理路径 / 大审 D1–D7）；模型由辅助模型任务 `trellis-doc-review` 决定，默认主模型。
-- **`dsh_trellis_sun_subagent_impl`**：按角色委派实现子代理；模型由辅助模型任务 `trellis-impl` 决定，默认主模型。三个角色工具仅在 `subagents` 服务可用时注册，参数为 `description` / `name` / `prompt`，输出 `{ kind: 'activation', name }`。
+- **`dsh_trellis_sun_subagent`**：按 `role` 委派独立子代理：`review`（证据型 code review → `review.md`，辅助模型任务 `trellis-code-review`）、`doc-review`（文档小审/大审，任务 `trellis-doc-review`）、`impl`（实现子代理，任务 `trellis-impl`）；各角色默认主模型。该工具仅在 `subagents` 服务可用时注册，参数为 `role` / `description` / `name` / `prompt`，输出 `{ kind: 'activation', name }`。
 
 ---
 

@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
 const REPO_NAME = 'dsh-trellis-sun'
+/** GitHub still keeps this old owner URL redirecting to SuperSun0331/DSH. */
+const REPO_ALIASES = new Map([['supersun3757/dsh', 'SuperSun0331/DSH']])
 
 /**
  * The live disclosure surface: what a user follows, what tooling reads, and what the
@@ -31,37 +33,38 @@ function canonicalSlug() {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim()
-    const m = url.match(/github\.com[:/]([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)/)
-    return m ? `${m[1]}/${m[2].replace(/\.git$/, '')}` : null
+      }).trim()
+      const m = url.match(/github\.com[:/]([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)/)
+      if (!m) return null
+      const raw = `${m[1]}/${m[2].replace(/\.git$/, '')}`
+      return REPO_ALIASES.get(raw.toLowerCase()) ?? raw
   } catch {
     return null
   }
 }
 
-/** Every `github.com/<owner>/<repo>` self-reference in the live files, with its location. */
-function selfReferences() {
-  const found = []
-  for (const rel of LIVE_FILES) {
-    const text = readFileSync(path.join(root, rel), 'utf8')
-    text.split('\n').forEach((line, index) => {
-      const seen = new Set()
-      const push = (slug) => {
-        if (!slug.endsWith(`/${REPO_NAME}`) || seen.has(slug)) return
-        seen.add(slug)
-        found.push({ file: rel, line: index + 1, slug })
-      }
-      // URL form anywhere on the line.
-      for (const m of line.matchAll(/github\.com[:/]([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)/g)) {
-        push(`${m[1]}/${m[2].replace(/\.git$/, '')}`)
-      }
-      // Bare `owner/repo` in prose and table cells. Anchored to a token boundary, so a local
-      // checkout path such as `C:\Code\projects\dsh-trellis-sun` is not reported as an owner —
-      // that glue is what distinguishes a slug from a directory segment.
-      for (const m of line.matchAll(/(?:^|[\s`|([<"':])([A-Za-z0-9._-]+)\/dsh-trellis-sun(?![\w.-])/g)) {
-        push(`${m[1]}/${REPO_NAME}`)
-      }
-    })
+  /**
+   * Live GitHub links that claim where this plugin's source lives:
+   * - the canonical DSH monorepo (`github.com/<canonical>`), or
+   * - the retired standalone repo (`.../dsh-trellis-sun`) — stale unless it is
+   *   an `/issues/…` link, which is kept as historical evidence.
+   */
+  function selfReferences() {
+    const found = []
+    for (const rel of LIVE_FILES) {
+      const text = readFileSync(path.join(root, rel), 'utf8')
+      text.split('\n').forEach((line, index) => {
+        for (const m of line.matchAll(/github\.com[:/]([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)(\/[^\s)`'"<>]*)?/g)) {
+          const raw = `${m[1]}/${m[2].replace(/\.git$/, '')}`
+          const slug = REPO_ALIASES.get(raw.toLowerCase()) ?? raw
+          const rest = m[3] ?? ''
+          if (slug === canonical) {
+            found.push({ file: rel, line: index + 1, slug })
+          } else if (raw.endsWith(`/${REPO_NAME}`) && !rest.startsWith('/issues/')) {
+            found.push({ file: rel, line: index + 1, slug: raw })
+          }
+        }
+      })
   }
   return found
 }
@@ -126,4 +129,3 @@ test('package version and changelog agree, and the newest entry is the current v
     `the newest CHANGELOG entry is "${headings[0]}" but package.json says ${version} — bump the version, or fold the unreleased section`,
   )
 })
-

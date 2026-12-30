@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import { AuxiliaryModel } from '@deepseek-ai/dsh-auxiliary-model'
 import plugin from '../lib/index.js'
-import { SUBAGENT_ROLES, resolveRoleAgentOptions } from '../lib/subagent-models.js'
+import { SUBAGENT_ROLES, SUBAGENT_TOOL_NAME, resolveRoleAgentOptions } from '../lib/subagent-models.js'
 
 const REPO = fileURLToPath(new URL('../', import.meta.url))
 const ROOT = 'F:/subagent-models-repro'
@@ -105,7 +105,7 @@ async function mount(t, { subagents, auxiliary, known = [], parentModel = PARENT
   t.after(() => fork.dispose())
   await waitFor(() => tools.has('dsh_trellis_sun_ui_update'), 'plugin tools')
   if (subagents !== undefined) {
-    await waitFor(() => SUBAGENT_ROLES.every((role) => tools.has(role.toolName)), 'role tools')
+    await waitFor(() => tools.has(SUBAGENT_TOOL_NAME), 'role tool')
   } else {
     await tick()
     await tick()
@@ -115,32 +115,32 @@ async function mount(t, { subagents, auxiliary, known = [], parentModel = PARENT
   return { ctx, tools, exec, call, auxiliaryModel }
 }
 
-test('role tools mirror the spawn subagent contract and inherit the parent model by default', async (t) => {
+test('the role tool mirrors the spawn subagent contract and inherits the parent model by default', async (t) => {
   const subagents = makeSubagents({ maxDepth: 2 })
   const m = await mount(t, { subagents })
   assert.equal(SUBAGENT_ROLES.length, 3)
-  for (const role of SUBAGENT_ROLES) {
-    const def = m.tools.get(role.toolName)
-    assert.ok(def, role.toolName + ' registered')
-    assert.deepEqual(def.parameters.required, ['description', 'prompt'])
-    assert.deepEqual(Object.keys(def.parameters.properties), ['description', 'name', 'prompt'])
-    assert.deepEqual(def.output.schema.required, ['kind', 'name'])
-    assert.equal(def.output.schema.properties.kind.const, 'activation')
-    assert.equal(def.host, 'independent')
-    assert.equal(def.guidance.section, 'tool:subagent')
-    assert.equal(def.guidance.order, 'TOOL_SUBAGENT')
-    assert.equal(def.isConcurrencySafe({ description: 'Review change', prompt: 'Do it' }), true)
-    assert.deepEqual(def.output.render({}, { kind: 'activation', name: 'reviewer' }), [
-      { type: 'text', text: 'started subagent reviewer' },
-    ])
-    assert.deepEqual(def.output.presentationMeta({}, { kind: 'activation', name: 'reviewer' }), {
-      kind: 'activation',
-      name: 'reviewer',
-    })
-    assert.match(def.description, /primary model/)
-  }
+  const def = m.tools.get(SUBAGENT_TOOL_NAME)
+  assert.ok(def, SUBAGENT_TOOL_NAME + ' registered')
+  assert.deepEqual(def.parameters.required, ['role', 'description', 'prompt'])
+  assert.deepEqual(Object.keys(def.parameters.properties), ['role', 'description', 'name', 'prompt'])
+  assert.deepEqual(def.output.schema.required, ['kind', 'name'])
+  assert.equal(def.output.schema.properties.kind.const, 'activation')
+  assert.equal(def.host, 'independent')
+  assert.equal(def.guidance.section, 'tool:subagent')
+  assert.equal(def.guidance.order, 'TOOL_SUBAGENT')
+  assert.equal(def.isConcurrencySafe({ role: 'review', description: 'Review change', prompt: 'Do it' }), true)
+  assert.deepEqual(def.output.render({}, { kind: 'activation', name: 'reviewer' }), [
+    { type: 'text', text: 'started subagent reviewer' },
+  ])
+  assert.deepEqual(def.output.presentationMeta({}, { kind: 'activation', name: 'reviewer' }), {
+    kind: 'activation',
+    name: 'reviewer',
+  })
+  assert.match(def.description, /primary model/)
+  for (const role of SUBAGENT_ROLES) assert.ok(def.description.includes(role.role))
 
-  const result = await m.call('dsh_trellis_sun_subagent_review', {
+  const result = await m.call(SUBAGENT_TOOL_NAME, {
+    role: 'review',
     description: 'Review change',
     prompt: 'Review the change',
     name: 'reviewer',
@@ -159,9 +159,14 @@ test('role tools mirror the spawn subagent contract and inherit the parent model
   assert.equal(request.maxDepth, 2)
   assert.equal(subagents.maxDepthResolved, undefined)
 
-  await m.call('dsh_trellis_sun_subagent_impl', { description: 'Implement part', prompt: 'Implement it' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'impl', description: 'Implement part', prompt: 'Implement it' })
   assert.equal('name' in subagents.calls[1], false)
   assert.equal('agentOptions' in subagents.calls[1], false)
+
+  await assert.rejects(
+    () => m.call(SUBAGENT_TOOL_NAME, { role: 'unknown', description: 'Bad', prompt: 'Bad' }),
+    /requires role to be one of/,
+  )
 })
 
 test('three auxiliary-model slots are declared with primary/inherit defaults and bilingual labels', async (t) => {
@@ -194,8 +199,8 @@ test('missing or primary preference keeps parent inheritance', async (t) => {
   })
   const dispose = m.auxiliaryModel.registerPreference('trellis-code-review', () => ({ model: 'primary' }))
   t.after(() => dispose())
-  await m.call('dsh_trellis_sun_subagent_review', { description: 'Review', prompt: 'Review' })
-  await m.call('dsh_trellis_sun_subagent_doc_review', { description: 'Docs', prompt: 'Review docs' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'review', description: 'Review', prompt: 'Review' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'doc-review', description: 'Docs', prompt: 'Review docs' })
   assert.equal('agentOptions' in subagents.calls[0], false)
   assert.equal('agentOptions' in subagents.calls[1], false)
 })
@@ -209,9 +214,9 @@ test('an auxiliary preference routes only that role through the shared auxiliary
   })
   const dispose = m.auxiliaryModel.registerPreference('trellis-code-review', () => ({ model: 'auxiliary' }))
   t.after(() => dispose())
-  await m.call('dsh_trellis_sun_subagent_review', { description: 'Review', prompt: 'Review' })
-  await m.call('dsh_trellis_sun_subagent_doc_review', { description: 'Docs', prompt: 'Docs' })
-  await m.call('dsh_trellis_sun_subagent_impl', { description: 'Impl', prompt: 'Impl' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'review', description: 'Review', prompt: 'Review' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'doc-review', description: 'Docs', prompt: 'Docs' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'impl', description: 'Impl', prompt: 'Impl' })
   assert.deepEqual(subagents.calls[0].agentOptions, FLASH)
   assert.equal('agentOptions' in subagents.calls[1], false)
   assert.equal('agentOptions' in subagents.calls[2], false)
@@ -228,22 +233,22 @@ test('fixed role routes carry reasoning effort and preference changes apply on t
   const dispose = m.auxiliaryModel.registerPreference('trellis-doc-review', () => pref)
   t.after(() => dispose())
 
-  await m.call('dsh_trellis_sun_subagent_doc_review', { description: 'Docs', prompt: 'Docs' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'doc-review', description: 'Docs', prompt: 'Docs' })
   assert.deepEqual(subagents.calls[0].agentOptions, {
     provider: 'deepseek-official',
     model: 'deepseek-reasoner',
     reasoningEffort: 'high',
   })
   pref = { model: { provider: 'deepseek-official', model: 'deepseek-flash' } }
-  await m.call('dsh_trellis_sun_subagent_doc_review', { description: 'Docs', prompt: 'Docs' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'doc-review', description: 'Docs', prompt: 'Docs' })
   assert.deepEqual(subagents.calls[1].agentOptions, FLASH)
   pref = { model: 'primary' }
-  await m.call('dsh_trellis_sun_subagent_doc_review', { description: 'Docs', prompt: 'Docs' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'doc-review', description: 'Docs', prompt: 'Docs' })
   assert.equal('agentOptions' in subagents.calls[2], false)
 
   const disposeImpl = m.auxiliaryModel.registerPreference('trellis-impl', () => ({ model: 'auxiliary' }))
   t.after(() => disposeImpl())
-  await m.call('dsh_trellis_sun_subagent_impl', { description: 'Impl', prompt: 'Impl' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'impl', description: 'Impl', prompt: 'Impl' })
   assert.deepEqual(subagents.calls[3].agentOptions, {
     provider: 'deepseek-official',
     model: 'deepseek-flash',
@@ -262,7 +267,7 @@ test('resolution failures fall back to parent inheritance and cancellation is re
   const dispose = m.auxiliaryModel.registerPreference('trellis-code-review', () => ({ model: 'auxiliary' }))
   t.after(() => dispose())
 
-  const result = await m.call('dsh_trellis_sun_subagent_review', { description: 'Review', prompt: 'Review' })
+  const result = await m.call(SUBAGENT_TOOL_NAME, { role: 'review', description: 'Review', prompt: 'Review' })
   assert.deepEqual(result, { kind: 'activation', name: 'agent-1' })
   assert.equal('agentOptions' in subagents.calls[0], false)
 
@@ -272,8 +277,8 @@ test('resolution failures fall back to parent inheritance and cancellation is re
   await assert.rejects(
     () =>
       m.call(
-        'dsh_trellis_sun_subagent_review',
-        { description: 'Review', prompt: 'Review' },
+        SUBAGENT_TOOL_NAME,
+        { role: 'review', description: 'Review', prompt: 'Review' },
         { ...m.exec, signal: controller.signal },
       ),
     /cancelled by test/,
@@ -283,7 +288,7 @@ test('resolution failures fall back to parent inheritance and cancellation is re
 
 test('without the subagents service only the role tools are absent', async (t) => {
   const m = await mount(t, {})
-  for (const role of SUBAGENT_ROLES) assert.equal(m.tools.has(role.toolName), false)
+  assert.equal(m.tools.has(SUBAGENT_TOOL_NAME), false)
   assert.equal(m.tools.has('dsh_trellis_sun_state'), true)
   assert.deepEqual(plugin.inject, ['fs', 'skills', 'tools'])
 })
@@ -294,8 +299,8 @@ test('delegation requires a calling agent and propagates startActivation errors 
   await assert.rejects(
     () =>
       m.call(
-        'dsh_trellis_sun_subagent_review',
-        { description: 'Review', prompt: 'Review' },
+        SUBAGENT_TOOL_NAME,
+        { role: 'review', description: 'Review', prompt: 'Review' },
         { signal: m.exec.signal },
       ),
     /\[trellis\/subagent_model\].*requires a calling agent/,
@@ -303,10 +308,10 @@ test('delegation requires a calling agent and propagates startActivation errors 
   const boom = Object.assign(new Error('unsupported effort'), { code: 'UNSUPPORTED_REASONING_EFFORT' })
   subagents.nextError = boom
   await assert.rejects(
-    () => m.call('dsh_trellis_sun_subagent_review', { description: 'Review', prompt: 'Review' }),
+    () => m.call(SUBAGENT_TOOL_NAME, { role: 'review', description: 'Review', prompt: 'Review' }),
     (error) => error === boom && error.code === 'UNSUPPORTED_REASONING_EFFORT',
   )
-  await m.call('dsh_trellis_sun_subagent_review', { description: 'Review', prompt: 'Review' })
+  await m.call(SUBAGENT_TOOL_NAME, { role: 'review', description: 'Review', prompt: 'Review' })
   assert.equal('maxDepth' in subagents.calls[0], false)
 })
 
@@ -372,10 +377,9 @@ test('bundle patch, package declarations and docs expose the role routing contra
   const feat = readFileSync(path.join(REPO, 'skills', 'dsh-trellis-sun-feat', 'SKILL.md'), 'utf8')
   const workTypes = readFileSync(path.join(REPO, 'skills', '_templates', 'work-types.md'), 'utf8')
   const channel = readFileSync(path.join(REPO, 'skills', 'dsh-trellis-sun-channel', 'SKILL.md'), 'utf8')
-  for (const role of SUBAGENT_ROLES) {
-    for (const [name, text] of [['feat', feat], ['work-types', workTypes], ['channel', channel]]) {
-      assert.ok(text.includes(role.toolName), `${name} skill mentions ${role.toolName}`)
-    }
+  for (const [name, text] of [['feat', feat], ['work-types', workTypes], ['channel', channel]]) {
+    assert.ok(text.includes(SUBAGENT_TOOL_NAME), `${name} skill mentions ${SUBAGENT_TOOL_NAME}`)
+    for (const role of SUBAGENT_ROLES) assert.ok(text.includes(role.role), `${name} skill mentions role ${role.role}`)
   }
   for (const [name, text] of [['feat', feat], ['work-types', workTypes], ['channel', channel]]) {
     assert.match(text, /回退.{0,8}官方 `subagent`|回退官方 `subagent`/, `${name} skill states the official subagent fallback`)
@@ -385,9 +389,8 @@ test('bundle patch, package declarations and docs expose the role routing contra
   const readmeEn = readFileSync(path.join(REPO, 'README_EN.md'), 'utf8')
   const changelog = readFileSync(path.join(REPO, 'CHANGELOG.md'), 'utf8')
   for (const [name, text] of [['README.md', readme], ['README_EN.md', readmeEn], ['CHANGELOG.md', changelog]]) {
-    for (const role of SUBAGENT_ROLES) {
-      assert.ok(text.includes(role.toolName), `${name} mentions ${role.toolName}`)
-    }
+    assert.ok(text.includes(SUBAGENT_TOOL_NAME), `${name} mentions ${SUBAGENT_TOOL_NAME}`)
+    for (const role of SUBAGENT_ROLES) assert.ok(text.includes(role.role), `${name} mentions role ${role.role}`)
     assert.match(text, /auxiliary-model|辅助模型/)
   }
 })

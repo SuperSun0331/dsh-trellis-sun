@@ -23,7 +23,7 @@ description: "多代理协作通道调度：协调子代理职责、进度汇报
 | 4. 汇总仲裁 | 主控收口 | 主控代理汇总进度，更新 `task.json.steps` | 在共享上下文中解决可能的逻辑或代码冲突 |
 | 5. 集成验收 | 终审检验 | 所有子任务完结后，由父任务执行集成回归测试 | 对照跨模块验收标准，全量跑通 `dsh-trellis-sun-check` |
 
-派发工具按角色选择：实现/交付子代理用 `dsh_trellis_sun_subagent_impl`，代码评审用 `dsh_trellis_sun_subagent_review`，文档审阅用 `dsh_trellis_sun_subagent_doc_review`；模型由官方 `@deepseek-ai/dsh-auxiliary-model` 任务槽决定（默认主模型，可在 插件 → dsh-trellis-sun → 设置 改），角色工具不可用时回退官方 `subagent`（`subagent_fork` 不支持模型选择）。
+派发工具：`dsh_trellis_sun_subagent` 按 `role` 选择（`impl` 实现/交付、`review` 代码评审、`doc-review` 文档审阅）；模型由官方 `@deepseek-ai/dsh-auxiliary-model` 任务槽决定（默认主模型，可在 插件 → dsh-trellis-sun → 设置 改），角色工具不可用时回退官方 `subagent`（`subagent_fork` 不支持模型选择）。
 
 ## 派单 Prompt 模板
 

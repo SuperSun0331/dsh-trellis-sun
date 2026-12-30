@@ -176,10 +176,10 @@ Quick：`prd` 清晰且局部、无新跨系统契约时可精简 design；仍�
 
 | 角色 | 派发方式 | 用途 |
 |------|----------|------|
-| 代码审查 | 主会话派独立子代理：`dsh_trellis_sun_subagent_review` | 证据型 code review → `review.md` |
-| 文档小审 | 主会话 inline（被审文档 ≥ 3 份或合计 ≥ 800 行时用 `dsh_trellis_sun_subagent_doc_review` 派子代理） | S1–S4 → 阶段产物的一节 |
-| 文档大审 | 主会话派独立子代理：`dsh_trellis_sun_subagent_doc_review`（按 `dsh-trellis-sun-doc-review`） | D1–D7 → `.trellis/reviews/`，不卡门禁 |
-| 实现 | 主会话派实现子代理（可选）：`dsh_trellis_sun_subagent_impl` | 按 prd/design 实现 |
+| 代码审查 | 主会话派独立子代理：`dsh_trellis_sun_subagent`（`role: 'review'`） | 证据型 code review → `review.md` |
+| 文档小审 | 主会话 inline（被审文档 ≥ 3 份或合计 ≥ 800 行时用 `dsh_trellis_sun_subagent`（`role: 'doc-review'`） 派子代理） | S1–S4 → 阶段产物的一节 |
+| 文档大审 | 主会话派独立子代理：`dsh_trellis_sun_subagent`（`role: 'doc-review'`）（按 `dsh-trellis-sun-doc-review`） | D1–D7 → `.trellis/reviews/`，不卡门禁 |
+| 实现 | 主会话派实现子代理（可选）：`dsh_trellis_sun_subagent`（`role: 'impl'`） | 按 prd/design 实现 |
 | 规范自修/验证 | `dsh-trellis-sun-check` | 规范对照 + 自修/验证 |
 | 打板大 review | 版本冻结时调外部 OCR 工具 | 跨模块一致性与残渣 → 版本记录 |
 

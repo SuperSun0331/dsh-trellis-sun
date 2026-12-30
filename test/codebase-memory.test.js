@@ -99,6 +99,7 @@ test('codebaseMemoryClientConfig builds a stdio MCP config rooted at the Trellis
     startupTimeoutMs: 5000,
     toolCallTimeoutMs: 600000,
     failOnStartupError: false,
+    toolLoading: 'on-demand',
   })
   const defaults = codebaseMemoryClientConfig(ROOT, {})
   assert.equal(defaults.serverName, 'codebase_memory')
@@ -109,6 +110,7 @@ test('codebaseMemoryClientConfig builds a stdio MCP config rooted at the Trellis
   assert.equal(defaults.startupTimeoutMs, 30000)
   assert.equal(defaults.toolCallTimeoutMs, 600000)
   assert.equal(defaults.failOnStartupError, false)
+  assert.equal(defaults.toolLoading, 'on-demand')
   assert.equal(defaults.cwd, ROOT)
 })
 
@@ -148,6 +150,7 @@ test('manager mounts a per-agent MCP client only for allowlisted projects and ma
   assert.equal(mounts[0].config.serverName, 'codebase_memory')
   assert.equal(mounts[0].config.command, 'C:/bin/cbm.exe')
   assert.equal(mounts[0].config.startupTimeoutMs, 1234)
+  assert.equal(mounts[0].config.toolLoading, 'on-demand')
   assert.equal(restrictCalls.length, 1)
   assert.ok(restrictCalls[0].deny.includes('mcp__codebase_memory__search_graph'))
   assert.ok(restrictCalls[0].deny.includes('mcp__codebase_memory__future_tool'))
@@ -231,9 +234,13 @@ test('the plugin masks inherited global graph tools for non-Trellis sessions on 
   const restrictCalls = []
   const outside = fakeAgent(OTHER, restrictCalls)
   ctx.emit('agent/created', { agent: outside })
-  assert.equal(restrictCalls.length, 1)
-  assert.ok(restrictCalls[0].deny.includes('mcp__codebase_memory__search_graph'))
-  assert.equal(restrictCalls[0].deny.length, 17)
+  assert.equal(restrictCalls.length, 2)
+  const graphMask = restrictCalls.find((call) => call.deny.includes('mcp__codebase_memory__search_graph'))
+  assert.ok(graphMask)
+  assert.equal(graphMask.deny.length, 17)
+  const trellisMask = restrictCalls.find((call) => call.deny.includes('dsh_trellis_sun_state'))
+  assert.ok(trellisMask)
+  assert.equal(trellisMask.deny.length, 10)
 })
 
 test('graph-query docs describe per-session mounting, repo_path indexing, and the non-Trellis boundary', () => {
