@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
+import { AuxiliaryModel } from '@deepseek-ai/dsh-auxiliary-model'
 
 import plugin from '../lib/index.js'
 import {
@@ -215,6 +216,27 @@ test('declareRoleSlots still declares the three auxiliary-model slots; patch row
     assert.match(yml, new RegExp(`- id: auxiliary-model-${role.taskId}\\n\\s+name: '@deepseek-ai/dsh-auxiliary-model/slot'`))
   }
   assert.equal((yml.match(/name: '@deepseek-ai\/dsh-auxiliary-model\/slot'/g) || []).length, 3)
+})
+
+test('the three declared auxiliary-model tasks keep primary/inherit defaults, settings namespace and bilingual labels', async () => {
+  const ctx = new Context()
+  ctx.provide('llm', { async isModelInCatalog(provider, model) { return provider === FLASH.provider && model === FLASH.model } })
+  ctx.plugin(AuxiliaryModel, { model: 'automatic', candidates: [FLASH] })
+  await waitFor(() => ctx.get('auxiliaryModel') !== undefined, 'auxiliaryModel service')
+  declareRoleSlots(ctx)
+  await waitFor(() => ctx.get('auxiliaryModel').list().some((task) => task.id.startsWith('trellis-')), 'declared tasks')
+  const declared = ctx.get('auxiliaryModel').list().filter((task) => task.id.startsWith('trellis-'))
+  assert.deepEqual(
+    declared.map((task) => task.id).sort(),
+    SUBAGENT_ROLES.map((role) => role.taskId).sort(),
+  )
+  for (const task of declared) {
+    assert.equal(task.defaultModel, 'primary')
+    assert.equal(task.defaultEffort, 'inherit')
+    assert.equal(task.settingsNs, `auxiliary-model-${task.id}`)
+    assert.equal(typeof task.label, 'object')
+    assert.ok(task.label.en && task.label.zh)
+  }
 })
 
 test('skills and READMEs describe prompt-injected native subagent routing and no longer name the custom role tool', () => {
