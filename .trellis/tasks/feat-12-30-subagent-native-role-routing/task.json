@@ -1,6 +1,6 @@
 {
   "title": "将 Trellis 子代理统一到原生 subagent：角色路由提示注入并删除自定义角色工具",
-  "status": "in_progress",
+  "status": "completed",
   "work": {
     "type": "feat",
     "mode": "standard",
